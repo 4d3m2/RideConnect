@@ -16,6 +16,6 @@ public class RootController {
   @GetMapping()
   public String sayHello() {
     log.info(LogMessages.RootExample.fetchStart());
-    return "<h1>Hello Spring!</h1> </br> <p> Welcome to RideConnect a ride-sharing platform.</p> </br> <p> this is a temporary page, project is still under development";
+    return "<h1>Hello Spring!</h1> </br> <p> Welcome to RideConnect a ride-sharing platform.</p> </br> <p> this is a temporary page, project is still under development.";
   }
 }
