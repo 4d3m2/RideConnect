@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: RideConnect
+
+  config:
+    import: "classpath:secrets.properties"
+
+  datasource:
+    url: ${spring_datasource_url}
+    username: ${spring_datasource_username}
+    password: ${spring_datasource_password}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: ${spring_jpa_hibernate_ddl_auto}
+    show-sql: ${spring_jpa_show_sql}
+    properties:
+      hibernate:
+        format_sql: true
+
+  mvc:
+    throw-exception-if-no-handler-found: true
+
+  web:
+    resources:
+      add-mappings: false
+
+logging:
+  level:
+    root: INFO
+    com.example.RideConnect: DEBUG
+    org.springframework.security: INFO
+
+server:
+  port: 8080
