@@ -2,6 +2,7 @@ package com.example.RideConnect.infrastructure.persistence;
 
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
 import java.util.List;
 import java.util.Optional;
@@ -78,5 +79,20 @@ public class JpaUserRepository implements UserRepository {
   @Override
   public boolean existsByCin(String cin) {
     return springDataRepo.existsByCin(cin);
+  }
+
+  @Override
+  public Optional<User> findByAuthProviderAndProviderId(AuthProvider provider, String providerId) {
+    return springDataRepo.findByAuthProviderAndProviderId(provider, providerId);
+  }
+
+  @Override
+  public Optional<User> findByEmailForAuth(String email) {
+    return springDataRepo.findByEmail(email);
+  }
+
+  @Override
+  public Optional<User> findByVerificationTokenHash(String tokenHash) {
+    return springDataRepo.findByVerificationTokenHash(tokenHash);
   }
 }

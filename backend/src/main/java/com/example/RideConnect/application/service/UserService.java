@@ -2,6 +2,7 @@ package com.example.RideConnect.application.service;
 
 import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UserNotFoundException;
+import com.example.RideConnect.application.dto.request.CompleteProfileRequestDto;
 import com.example.RideConnect.application.dto.request.CreateUserRequestDto;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
 import com.example.RideConnect.application.dto.response.PageResponse;
@@ -185,5 +186,109 @@ public class UserService {
     log.info(LogMessages.USER.FETCH_BY_ROLE_FINISH(role.displayName(), response.size()));
 
     return response;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // COMPLETE PROFILE
+  // ═══════════════════════════════════════════════════════════════
+  /**
+   * Completes an OAuth2 user's profile by filling required fields.
+   *
+   * <p>Flow: 1. Load user — 404 if not found 2. Guard: already complete? → 400, nothing to do 3.
+   * Validate CIN uniqueness — can't steal another user's CIN 4. Apply fields to the entity 5. Call
+   * domain markProfileComplete() 6. Save
+   *
+   * <p>WHY in UserService and not AuthService? Profile completion is a USER MANAGEMENT concern — it
+   * modifies user data fields. AuthService owns the authentication flow. The same endpoint could
+   * logically be used by an admin to force-complete a profile — UserService is the right home.
+   *
+   * <p>Called by: PUT /api/v1/users/{id}/complete-profile Protected by: @PreAuthorize isOwner OR
+   * ROLE_ADMIN (same as update)
+   *
+   * @param userId the user whose profile to complete
+   * @param dto the required fields
+   */
+  @Transactional
+  public UserResponseDto completeProfile(UUID userId, CompleteProfileRequestDto dto) {
+    log.info(LogMessages.USER.COMPLETE_PROFILE_START(userId));
+
+    // ── Load user ──────────────────────────────────────────────
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(
+                () -> {
+                  log.warn(LogMessages.USER.NOT_FOUND(userId));
+                  return new UserNotFoundException(userId);
+                });
+
+    // ── Already complete? ──────────────────────────────────────
+    if (user.isProfileComplete()) {
+      log.warn(LogMessages.USER.COMPLETE_PROFILE_ALREADY_DONE(userId));
+      throw new BadRequestException(ErrorMessages.USER.PROFILE_COMPLETE(userId));
+      /*
+       * WHY reject if already complete?
+       * Prevents this endpoint from being used as a general
+       * profile update route — that's PUT /users/{id}.
+       * Each endpoint has one clear purpose.
+       */
+    }
+
+    // ── CIN uniqueness check ───────────────────────────────────
+    if (userRepository.existsByCin(dto.cin())) {
+      /*
+       * Check that the submitted CIN isn't already taken
+       * by another real user.
+       *
+       * The current user has cin = "OAUTH2-{providerId}" (placeholder).
+       * existsByCin() would NOT match their own placeholder
+       * because it doesn't look like a real 8-digit CIN.
+       *
+       * If another real user already has this CIN → reject.
+       */
+      log.warn(LogMessages.USER.COMPLETE_PROFILE_CIN_TAKEN(dto.cin()));
+      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_CIN());
+    }
+
+    // ── Apply profile fields ───────────────────────────────────
+    user.setCin(dto.cin());
+    user.setPhone(dto.phone());
+    user.setBirthDate(dto.birthDate());
+    user.setSex(dto.sex());
+
+    if (dto.address() != null && !dto.address().isBlank()) {
+      user.setAddress(dto.address());
+    }
+
+    // ── Domain marks profile complete ──────────────────────────
+    try {
+      user.markProfileComplete();
+    } catch (IllegalStateException ex) {
+      /*
+       * This shouldn't be reachable given our check above,
+       * but the domain is the final word.
+       * Catch + translate defensively.
+       */
+      log.warn(LogMessages.USER.VALIDATION_FAILED("completeProfile", ex.getMessage()));
+      throw new BadRequestException(ex.getMessage());
+    }
+
+    // ── Persist ────────────────────────────────────────────────
+    User savedUser = userRepository.save(user);
+
+    log.info(LogMessages.USER.COMPLETE_PROFILE_SUCCESS(userId));
+    return userMapper.toResponse(savedUser);
+    /*
+     * Return the updated UserResponseDto.
+     * The frontend uses this to update its local state.
+     *
+     * NOTE: the JWT still carries profileComplete=false until
+     * the user's next token refresh. The frontend should:
+     *   1. Call completeProfile()
+     *   2. Immediately call POST /auth/refresh
+     *   3. Store the new access token (now has profileComplete=true)
+     * Or: frontend reads profileComplete from the API response
+     * and updates local state, ignoring the JWT value until refresh.
+     */
   }
 }

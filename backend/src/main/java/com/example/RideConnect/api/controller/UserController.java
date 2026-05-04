@@ -1,5 +1,6 @@
 package com.example.RideConnect.api.controller;
 
+import com.example.RideConnect.application.dto.request.CompleteProfileRequestDto;
 import com.example.RideConnect.application.dto.request.CreateUserRequestDto;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
 import com.example.RideConnect.application.dto.response.PageResponse;
@@ -53,6 +54,30 @@ public class UserController {
       @RequestParam(defaultValue = "0") @Min(0) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return ResponseEntity.ok(userService.findAll(page, size));
+  }
+
+  // ── PUT /api/v1/users/{id}/complete-profile ───────────────────
+  /**
+   * Completes an OAuth2 user's profile.
+   *
+   * <p>Access rules: - The user themselves (isOwner) - Any ADMIN (for support/admin use cases)
+   *
+   * <p>Same @PreAuthorize as update() — profile completion is a specific form of "updating your own
+   * data".
+   *
+   * <p>HTTP 200 — returns the updated UserResponseDto. The frontend uses this to update local user
+   * state and immediately triggers a token refresh.
+   */
+  @PutMapping("/{id}/complete-profile")
+  @PreAuthorize(
+      """
+        hasAuthority('ROLE_ADMIN') or
+        @userSecurity.isOwner(authentication, #id)
+        """)
+  public ResponseEntity<UserResponseDto> completeProfile(
+      @PathVariable UUID id, @Valid @RequestBody CompleteProfileRequestDto dto) {
+
+    return ResponseEntity.ok(userService.completeProfile(id, dto));
   }
 
   // update: PUT /api/v1/users/{id}

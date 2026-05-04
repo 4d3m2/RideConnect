@@ -1,8 +1,11 @@
 package com.example.RideConnect.infrastructure.security;
 
 import com.example.RideConnect.api.exception.ErrorResponse;
-import com.example.RideConnect.common.ApiRoutes;
 import com.example.RideConnect.common.response.ResponseMessages;
+import com.example.RideConnect.infrastructure.security.jwt.JwtAuthFilter;
+import com.example.RideConnect.infrastructure.security.oauth2.OAuth2FailureHandler;
+import com.example.RideConnect.infrastructure.security.oauth2.OAuth2SuccessHandler;
+import com.example.RideConnect.infrastructure.security.oauth2.OAuth2UserService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -23,30 +26,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * SecurityConfig — the complete Spring Security configuration.
- *
- * <p>Key decisions made here:
- *
- * <p>1. STATELESS session — no HttpSession, no cookies. Every request must carry its own
- * credentials. Currently: HTTP Basic (Authorization: Basic base64(email:password)) Later: JWT
- * Bearer token (Authorization: Bearer <token>) The session policy stays STATELESS in both cases.
- *
- * <p>2. CSRF disabled — correct for stateless REST APIs. CSRF attacks exploit session cookies. No
- * session = no CSRF risk. If you ever add cookie-based auth, re-enable CSRF.
- *
- * <p>3. @EnableMethodSecurity — activates @PreAuthorize on controllers. Without this
- * annotation, @PreAuthorize is silently ignored — one of the most dangerous silent failures in
- * Spring Security.
- *
- * <p>4. Custom AuthenticationEntryPoint — returns our ErrorResponse JSON instead of Spring's
- * default HTML 401 page.
- *
- * <p>5. Custom AccessDeniedHandler — returns our ErrorResponse JSON instead of Spring's default
- * HTML 403 page.
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity // ← CRITICAL: activates @PreAuthorize
@@ -54,7 +36,13 @@ import tools.jackson.databind.ObjectMapper;
 public class SecurityConfig {
 
   private final UserDetailsServiceImpl userDetailsService;
+  private final JwtAuthFilter jwtAuthFilter;
   private final ObjectMapper objectMapper; // Spring Boot auto-configures this
+
+  // OAuth2
+  private final OAuth2UserService oAuth2UserService;
+  private final OAuth2SuccessHandler oAuth2SuccessHandler;
+  private final OAuth2FailureHandler oAuth2FailureHandler;
 
   // ═══════════════════════════════════════════════════════════════
   // SECURITY FILTER CHAIN — The HTTP security rules
@@ -62,67 +50,66 @@ public class SecurityConfig {
 
   @Bean
   public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-    http
-        // ── Disable CSRF ───────────────────────────────────────
-        .csrf(AbstractHttpConfigurer::disable)
-
-        // ── Session Management ─────────────────────────────────
+    http.csrf(AbstractHttpConfigurer::disable)
         .sessionManagement(
-            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            /*
-             * STATELESS = Spring never creates an HttpSession.
-             * Every request is authenticated independently.
-             * This is mandatory for REST APIs and JWT.
-             */
-            )
-
-        // ── URL Authorization Rules ────────────────────────────
+            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
             auth ->
-                auth
-
-                    /*
-                     * RULE ORDER IS CRITICAL.
-                     * Spring evaluates rules top to bottom and stops
-                     * at the first match. More specific rules MUST
-                     * come before less specific ones.
-                     *
-                     * Current state: POST /users is public so you can
-                     * create test users without authentication.
-                     *
-                     * When register() and login() are implemented:
-                     *   .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
-                     *   .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                     *   — and POST /users becomes authenticated/admin-only
-                     */
-
-                    // Public endpoints — no auth required
-                    .requestMatchers(HttpMethod.POST, ApiRoutes.USERS_BASE)
+                auth.requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/refresh",
+                        "/api/v1/auth/verify-email",
+                        "/api/v1/auth/request-reset",
+                        "/api/v1/auth/reset-password")
                     .permitAll()
-
-                    // Everything else — must be authenticated
-                    // Fine-grained role control is handled by @PreAuthorize
+                    .requestMatchers("/oauth2/**", "/login/oauth2/**")
+                    .permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/users")
+                    .permitAll()
                     .anyRequest()
                     .authenticated())
+        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
 
-        // ── Authentication Mechanism ───────────────────────────
-        .httpBasic(
-            basic -> basic.authenticationEntryPoint(authenticationEntryPoint())
-            /*
-             * HTTP Basic Auth — TEMPORARY for testing.
-             *
-             * How it works:
-             *   Client sends: Authorization: Basic base64(email:password)
-             *   Spring decodes, calls UserDetailsService.loadUserByUsername()
-             *   Compares BCrypt hash → grants or denies access
-             *
-             * When JWT is implemented, this line becomes:
-             *   .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-             * And httpBasic() is removed entirely.
-             */
-            )
+        // ── ADD THIS BLOCK ────────────────────────────────────
+        .oauth2Login(
+            oauth2 ->
+                oauth2
+                    /*
+                     * authorizationEndpoint:
+                     * The URL the frontend redirects to when the user
+                     * clicks "Login with Google":
+                     *   GET /oauth2/authorize/google
+                     *
+                     * Spring intercepts this and builds Google's auth URL.
+                     * This path must match shouldNotFilter in JwtAuthFilter.
+                     */
+                    .authorizationEndpoint(endpoint -> endpoint.baseUri("/oauth2/authorize"))
+                    /*
+                     * redirectionEndpoint:
+                     * The callback URL registered in Google Cloud Console:
+                     *   http://localhost:8080/login/oauth2/code/google
+                     *
+                     * Spring handles the code exchange automatically.
+                     * We never see the authorization code — Spring
+                     * exchanges it for tokens and calls our userService.
+                     */
+                    .redirectionEndpoint(endpoint -> endpoint.baseUri("/login/oauth2/code/*"))
+                    /*
+                     * userInfoEndpoint:
+                     * Wires our OAuth2UserService for the find-or-create logic.
+                     * Called after Spring exchanges the code for tokens.
+                     */
+                    .userInfoEndpoint(endpoint -> endpoint.userService(oAuth2UserService))
+                    /*
+                     * Success and failure handlers:
+                     * These fire after userInfoEndpoint returns.
+                     */
+                    .successHandler(oAuth2SuccessHandler)
+                    .failureHandler(oAuth2FailureHandler))
+        // ── END OAUTH2 BLOCK ──────────────────────────────────
 
-        // ── Exception Handling ─────────────────────────────────
         .exceptionHandling(
             ex ->
                 ex.authenticationEntryPoint(authenticationEntryPoint())

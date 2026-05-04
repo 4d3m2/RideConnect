@@ -1,6 +1,7 @@
 package com.example.RideConnect.infrastructure.persistence;
 
 import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
 import java.util.List;
 import java.util.Optional;
@@ -62,4 +63,9 @@ interface SpringDataUserRepository extends JpaRepository<User, UUID> {
         ORDER BY u.createdAt DESC
         """)
   List<User> findAllNonDeleted();
+
+  // Finds a user by their OAuth2 provider enum + provider-specific subject ID.
+  Optional<User> findByAuthProviderAndProviderId(AuthProvider authProvider, String providerId);
+
+  Optional<User> findByVerificationTokenHash(String verificationTokenHash);
 }

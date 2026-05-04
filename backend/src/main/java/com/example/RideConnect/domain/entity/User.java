@@ -1,6 +1,7 @@
 package com.example.RideConnect.domain.entity;
 
 import com.example.RideConnect.common.logging.ErrorMessages;
+import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.Sex;
 import com.example.RideConnect.domain.enums.UserStatus;
@@ -49,7 +50,7 @@ public class User {
   private LocalDate birthDate;
 
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 10)
+  @Column(nullable = false)
   private Sex sex;
 
   @Column(nullable = false, unique = true)
@@ -67,8 +68,19 @@ public class User {
   @Column(nullable = false, length = 20)
   private String phone; // string same reason as cin see comment aove
 
-  @Column(nullable = false)
+  @Column(
+      nullable =
+          true) // nullable true because OAuth2 users have no password, their providers handle their
+  // credentials
   private String password; // Always hash password before storing, enforced in service layer
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  @Builder.Default
+  private AuthProvider authProvider = AuthProvider.LOCAL;
+
+  @Column(length = 100)
+  private String providerId; // The unique identifier from the OAuth2 provider.
 
   @Column(length = 500)
   private String photo;
@@ -76,6 +88,10 @@ public class User {
   @Column(nullable = false)
   @Builder.Default
   private boolean verified = false;
+
+  @Column(nullable = false)
+  @Builder.Default
+  private boolean profileComplete = false;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
@@ -104,6 +120,11 @@ public class User {
     if (this.birthDate == null) return 0;
     return Period.between(this.birthDate, LocalDate.now()).getYears();
   }
+
+  @Column(length = 64)
+  private String verificationTokenHash;
+
+  @Column private LocalDateTime verificationTokenExpiry;
 
   @CreatedDate
   @Column(updatable = false, nullable = false)
@@ -137,9 +158,23 @@ public class User {
   }
 
   public void validate() {
+    // validate user role(s)
     if (this.roles == null || this.roles.isEmpty()) {
       throw new IllegalStateException(ErrorMessages.VALIDATION.INVALID_ROLE(this.id));
     }
+
+    // LOCAL users must have a password
+    if (this.authProvider == AuthProvider.LOCAL
+        && (this.password == null || this.password.isBlank())) {
+      throw new IllegalStateException(ErrorMessages.VALIDATION.MISSING_PASSWORD(this.id));
+    }
+
+    // OAuth2 users must have a providerId
+    if (this.authProvider.isOAuth2() && (this.providerId == null || this.providerId.isBlank())) {
+      throw new IllegalStateException(
+          ErrorMessages.VALIDATION.MISSING_PROVIDER_ID(this.authProvider.name(), this.id));
+    }
+
     if (this.roles.contains(Role.ROLE_DRIVER)) validateDriver();
 
     if (this.roles.contains(Role.ROLE_ADMIN)) validateAdmin();
@@ -179,5 +214,59 @@ public class User {
   public void guardMutable() {
     guardNotDeleted();
     // Add guardNotSuspended() here if your business rules require it
+  }
+
+  // Guards operations that only make sense for LOCAL accounts
+  public void guardIsLocalAccount() {
+    if (this.authProvider != AuthProvider.LOCAL) {
+      throw new IllegalStateException(
+          ErrorMessages.AUTH.NON_LOCAL_ACCOUNT_OPERATION(this.authProvider.name(), this.id));
+    }
+  }
+
+  public void guardCanLoginWithCredentials() {
+    if (this.authProvider.isOAuth2()) {
+      throw new IllegalStateException(
+          ErrorMessages.AUTH.OAUTH_ACCOUNT_CREDENTIAL_LOGIN_ATTEMPT(
+              this.authProvider.name(), this.id));
+    }
+  }
+
+  // Applies a verification token to this user's account
+  public void applyVerificationToken(String tokenHash, LocalDateTime expiry) {
+    this.verificationTokenHash = tokenHash;
+    this.verificationTokenExpiry = expiry;
+  }
+
+  // Clears verification token fields after successful verification
+  public void clearVerificationToken() {
+    this.verificationTokenHash = null;
+    this.verificationTokenExpiry = null;
+  }
+
+  public boolean isVerificationTokenValid(String incomingHash) {
+    return this.verificationTokenHash != null
+        && this.verificationTokenHash.equals(incomingHash)
+        && this.verificationTokenExpiry != null
+        && LocalDateTime.now().isBefore(this.verificationTokenExpiry);
+  }
+
+  public void activate() {
+    this.verified = true;
+    this.status = UserStatus.ACTIVE;
+    clearVerificationToken();
+  }
+
+  public void markProfileComplete() {
+    if (this.profileComplete) {
+      throw new IllegalStateException(ErrorMessages.USER.PROFILE_COMPLETE(this.id));
+    }
+    this.profileComplete = true;
+  }
+
+  public void guardProfileComplete() {
+    if (!this.profileComplete) {
+      throw new IllegalStateException(ErrorMessages.USER.PROFILE_NON_COMPLETE(this.id));
+    }
   }
 }

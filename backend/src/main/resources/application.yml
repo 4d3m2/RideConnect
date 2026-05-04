@@ -26,11 +26,32 @@ spring:
     resources:
       add-mappings: false
 
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - email
+              - profile
+
 logging:
   level:
     root: INFO
     com.example.RideConnect: DEBUG
     org.springframework.security: INFO
+
+app:
+  jwt:
+    access-secret: ${JWT_ACCESS_SECRET}    # min 256-bit key
+    refresh-secret: ${JWT_REFRESH_SECRET}  # different secret from access
+    access-token-ttl: 900000               # 15 minutes in ms
+    refresh-token-ttl: 604800000           # 7 days in ms
+  oauth2:
+    redirect-uri: ${redirect_uri}
+    # The frontend URL — where we redirect after OAuth2 success
 
 server:
   port: 8080

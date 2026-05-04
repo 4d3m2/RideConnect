@@ -11,10 +11,6 @@ public class ResponseMessages {
     public static String VALIDATION_FAILED() {
       return "Request validation failed. See 'fieldErrors' for details";
     }
-
-    public static String REQUIRED_AUTHENTICATION() {
-      return "Authentication required. Please provide valid credentials.";
-    }
   }
 
   public static final class AUTHENTICATION {

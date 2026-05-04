@@ -1,7 +1,9 @@
 package com.example.RideConnect.infrastructure.security;
 
 import com.example.RideConnect.application.port.UserRepository;
+import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,12 +55,23 @@ public class UserSecurity {
     // authentication.getName() returns getUsername() from UserDetails
     // which we set to email in DomainUserDetails
 
-    log.debug("SECURITY_OWNER_CHECK email={} targetId={}", authenticatedEmail, targetUserId);
+    log.debug(LogMessages.SECURITY.OWNER_CHECK(authenticatedEmail, targetUserId));
 
     return userRepository
         .findById(targetUserId)
         .map(User::getEmail)
         .map(ownerEmail -> ownerEmail.equals(authenticatedEmail))
         .orElse(false);
+  }
+
+  public boolean isProfileComplete(Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return false;
+    }
+    if (authentication.getPrincipal() instanceof AuthenticatedUser principal) {
+      return principal.isProfileComplete();
+    }
+
+    return false;
   }
 }

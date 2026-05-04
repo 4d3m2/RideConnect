@@ -63,6 +63,7 @@ public class UserMapper {
             user.getPhone(),
             user.getPhoto(),
             user.isVerified(),
+            user.isProfileComplete(),
             user.getStatus(),
             user.getRoles(),
             user.getRating(),

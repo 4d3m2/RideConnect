@@ -51,7 +51,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             .orElseThrow(
                 () -> {
                   log.debug(LogMessages.USER.SECURITY_LOAD_USER_NOT_FOUND(email));
-                  return new UsernameNotFoundException(ErrorMessages.USER.NOT_FOUND(email));
+                  return new UsernameNotFoundException(
+                      ErrorMessages.USER.NOT_FOUND_BY_EMAIL(email));
                 });
 
     log.debug(LogMessages.USER.SECURITY_LOAD_USER_SUCCESS(email, user.getRoles()));

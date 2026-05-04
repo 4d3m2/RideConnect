@@ -381,6 +381,7 @@ class UserServiceTest {
               "+21699999999",
               null,
               true,
+              true,
               UserStatus.ACTIVE,
               existingUser.getRoles(),
               existingUser.getRating(),
@@ -390,7 +391,6 @@ class UserServiceTest {
               existingUser.getUpdatedAt());
 
       when(userRepository.findById(PASSENGER_ID)).thenReturn(Optional.of(existingUser));
-      // applyUpdate mutates existingUser and calls validate() internally
       /*
        * WHY doNothing() and not when()?
        *
