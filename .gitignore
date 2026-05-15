@@ -6,6 +6,10 @@ backend/src/main/resources/secrets.properties
 backend/!**/src/test/**/target/
 
 frontend/node_modules
+frontend/.next
+frontend/.env
+frontend/next-env.d.ts
+frontend/*.tsbuildinfo
 
 /node_modules
 
