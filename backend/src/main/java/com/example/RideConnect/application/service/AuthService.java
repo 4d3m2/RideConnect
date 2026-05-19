@@ -3,7 +3,6 @@ package com.example.RideConnect.application.service;
 import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UnauthorizedException;
 import com.example.RideConnect.application.dto.request.*;
-import com.example.RideConnect.application.dto.response.AuthTokensResponseDto;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
 import com.example.RideConnect.application.port.PasswordResetTokenRepository;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
@@ -204,7 +203,7 @@ public class AuthService {
    * prevents timing attacks)
    */
   @Transactional
-  public AuthTokensResponseDto login(LoginRequestDto dto) {
+  public AuthResult login(LoginRequestDto dto) {
     log.info(LogMessages.AUTH.LOGIN_START(dto.email()));
 
     // ── Load user ──────────────────────────────────────────────
@@ -279,10 +278,10 @@ public class AuthService {
     }
 
     // ── Issue token pair ───────────────────────────────────────
-    AuthTokensResponseDto tokens = issueTokenPair(user);
+    AuthResult result = issueTokenPair(user);
 
     log.info(LogMessages.AUTH.LOGIN_SUCCESS(user.getId()));
-    return tokens;
+    return result;
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -305,10 +304,8 @@ public class AuthService {
    * on infrastructure errors.
    */
   @Transactional
-  public AuthTokensResponseDto refresh(RefreshRequestDto dto) {
+  public AuthResult refresh(String rawRefreshToken) {
     log.info(LogMessages.AUTH.REFRESH_START());
-
-    String rawRefreshToken = dto.refreshToken();
 
     // ── Step 1: Verify JWT signature and expiry ────────────────
     TokenClaims claims;
@@ -448,10 +445,10 @@ public class AuthService {
      */
 
     // ── Step 9: Issue new token pair ───────────────────────────
-    AuthTokensResponseDto tokens = issueTokenPair(user);
+    AuthResult result = issueTokenPair(user);
 
     log.info(LogMessages.AUTH.REFRESH_SUCCESS(user.getId()));
-    return tokens;
+    return result;
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -783,7 +780,7 @@ public class AuthService {
    * <p>The raw refresh token is returned to the client exactly once. After this method returns, we
    * only have the hash. If the raw token is lost (e.g., response dropped), the user must re-login.
    */
-  private AuthTokensResponseDto issueTokenPair(User user) {
+  private AuthResult issueTokenPair(User user) {
     // ── Generate the tokenId that links both tokens ────────────
     String tokenId = UUID.randomUUID().toString();
 
@@ -809,7 +806,7 @@ public class AuthService {
 
     log.debug(LogMessages.AUTH.TOKEN_PAIR_ISSUED(user.getId(), tokenId));
 
-    return AuthTokensResponseDto.of(accessToken, refreshToken, jwtProperties.getAccessTokenTtl());
+    return new AuthResult(user, accessToken, refreshToken);
   }
 
   /**

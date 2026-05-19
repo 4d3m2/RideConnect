@@ -52,6 +52,8 @@ app:
   oauth2:
     redirect-uri: ${redirect_uri}
     # The frontend URL — where we redirect after OAuth2 success
+  cookie:
+    secure: false # Dev only set to true on prod
 
 server:
   port: 8080

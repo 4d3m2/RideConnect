@@ -139,8 +139,8 @@ public final class AuthTestFactory {
     return new LoginRequestDto(email, password);
   }
 
-  public static RefreshRequestDto aRefreshRequest() {
-    return new RefreshRequestDto(RAW_REFRESH_TOKEN);
+  public static String aRefreshRequest() {
+    return RAW_REFRESH_TOKEN;
   }
 
   public static ChangePasswordRequestDto aChangePasswordRequest() {

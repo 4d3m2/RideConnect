@@ -8,6 +8,7 @@ import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.service.UserService;
 import com.example.RideConnect.common.ApiRoutes;
 import com.example.RideConnect.domain.enums.Role;
+import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -18,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -106,5 +108,12 @@ public class UserController {
   @PreAuthorize("hasAuthority('ROLE_ADMIN')")
   public ResponseEntity<List<UserResponseDto>> findAllByRole(@PathVariable Role role) {
     return ResponseEntity.ok(userService.findAllByRole(role));
+  }
+
+  @GetMapping("/me")
+  @PreAuthorize("isAuthenticated()")
+  public ResponseEntity<UserResponseDto> getMe(
+      @AuthenticationPrincipal AuthenticatedUser principal) {
+    return ResponseEntity.ok(userService.findOne(principal.getUserId()));
   }
 }

@@ -1,12 +1,19 @@
 package com.example.RideConnect.api.controller;
 
+import com.example.RideConnect.api.exception.UnauthorizedException;
 import com.example.RideConnect.application.dto.request.*;
-import com.example.RideConnect.application.dto.response.AuthTokensResponseDto;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
+import com.example.RideConnect.application.dto.response.UserResponseDto;
+import com.example.RideConnect.application.service.AuthResult;
 import com.example.RideConnect.application.service.AuthService;
 import com.example.RideConnect.common.ApiRoutes;
+import com.example.RideConnect.infrastructure.mapper.UserMapper;
+import com.example.RideConnect.infrastructure.security.CookieService;
 import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,6 +26,8 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
   private final AuthService authService;
+  private final CookieService cookieService;
+  private final UserMapper userMapper;
 
   // ── POST /api/v1/auth/register ────────────────────────────────
   @PostMapping("/register")
@@ -45,34 +54,38 @@ public class AuthController {
 
   // ── POST /api/v1/auth/login ───────────────────────────────────
   @PostMapping("/login")
-  public ResponseEntity<AuthTokensResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
-    return ResponseEntity.ok(authService.login(dto));
+  public ResponseEntity<UserResponseDto> login(
+      @Valid @RequestBody LoginRequestDto dto, HttpServletResponse response) {
+
+    AuthResult result = authService.login(dto);
+
+    // Set tokens as httpOnly cookies — never in response body
+    cookieService.setTokenCookies(response, result.accessToken(), result.refreshToken());
+
+    // Return only the user — frontend populates its state from this
+    return ResponseEntity.ok(userMapper.toResponse(result.user()));
   }
 
   // ── POST /api/v1/auth/refresh ─────────────────────────────────
   @PostMapping("/refresh")
-  public ResponseEntity<AuthTokensResponseDto> refresh(@Valid @RequestBody RefreshRequestDto dto) {
-    return ResponseEntity.ok(authService.refresh(dto));
+  public ResponseEntity<UserResponseDto> refresh(
+      HttpServletRequest request, HttpServletResponse response) {
+
+    String rawRefreshToken = requireRefreshToken(request, response);
+    AuthResult result = authService.refresh(rawRefreshToken);
+    cookieService.setTokenCookies(response, result.accessToken(), result.refreshToken());
+    return ResponseEntity.ok(userMapper.toResponse(result.user()));
   }
 
   // ── POST /api/v1/auth/logout ──────────────────────────────────
   @PostMapping("/logout")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<MessageResponseDto> logout(
-      @AuthenticationPrincipal AuthenticatedUser principal) {
-    /*
-     * @AuthenticationPrincipal injects our AuthenticatedUser
-     * directly — no manual SecurityContextHolder.getContext() needed.
-     *
-     * principal.getUserId()  → UUID of the authenticated user
-     * principal.getTokenId() → tokenId from the JWT claims
-     *                          → used to find + revoke the refresh token
-     *
-     * The client only sends the access token (Authorization header).
-     * We extract the tokenId from it via the principal.
-     * No need for the client to send the refresh token on logout.
-     */
-    return ResponseEntity.ok(authService.logout(principal.getUserId(), principal.getTokenId()));
+      @AuthenticationPrincipal AuthenticatedUser principal, HttpServletResponse response) {
+
+    MessageResponseDto result = authService.logout(principal.getUserId(), principal.getTokenId());
+    cookieService.clearTokenCookies(response);
+    return ResponseEntity.ok(result);
   }
 
   // ── POST /api/v1/auth/change-password ─────────────────────────
@@ -85,10 +98,13 @@ public class AuthController {
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<MessageResponseDto> changePassword(
       @AuthenticationPrincipal AuthenticatedUser principal,
-      @Valid @RequestBody ChangePasswordRequestDto dto) {
+      @Valid @RequestBody ChangePasswordRequestDto dto,
+      HttpServletResponse response) {
 
-    return ResponseEntity.ok(
-        authService.changePassword(principal.getUserId(), principal.getTokenId(), dto));
+    MessageResponseDto result =
+        authService.changePassword(principal.getUserId(), principal.getTokenId(), dto);
+    cookieService.clearTokenCookies(response);
+    return ResponseEntity.ok(result);
   }
 
   // ── POST /api/v1/auth/request-reset ───────────────────────────
@@ -99,8 +115,7 @@ public class AuthController {
    */
   @PostMapping("/request-reset")
   public ResponseEntity<MessageResponseDto> requestPasswordReset(
-      @RequestParam @jakarta.validation.constraints.Email String email) {
-
+      @RequestParam @Email String email) {
     return ResponseEntity.ok(authService.requestPasswordReset(email));
   }
 
@@ -111,8 +126,24 @@ public class AuthController {
    */
   @PostMapping("/reset-password")
   public ResponseEntity<MessageResponseDto> resetPassword(
-      @Valid @RequestBody ResetPasswordRequestDto dto) {
+      @Valid @RequestBody ResetPasswordRequestDto dto, HttpServletResponse response) {
 
-    return ResponseEntity.ok(authService.resetPassword(dto));
+    MessageResponseDto result = authService.resetPassword(dto);
+    cookieService.clearTokenCookies(response);
+    return ResponseEntity.ok(result);
+  }
+
+  // Private Helper
+
+  private String requireRefreshToken(HttpServletRequest request, HttpServletResponse response) {
+
+    String token = cookieService.extractRefreshToken(request);
+
+    if (token == null || token.isBlank()) {
+      cookieService.clearTokenCookies(response);
+      throw new UnauthorizedException("Session expired. Please log in again.");
+    }
+
+    return token;
   }
 }

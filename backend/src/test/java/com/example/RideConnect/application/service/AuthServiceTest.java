@@ -9,7 +9,6 @@ import static org.mockito.Mockito.*;
 import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UnauthorizedException;
 import com.example.RideConnect.application.dto.request.*;
-import com.example.RideConnect.application.dto.response.AuthTokensResponseDto;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
 import com.example.RideConnect.application.port.PasswordResetTokenRepository;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
@@ -253,19 +252,16 @@ class AuthServiceTest {
           .thenReturn(RAW_REFRESH_TOKEN);
       when(jwtService.hashToken(RAW_REFRESH_TOKEN)).thenReturn(TOKEN_HASH);
       when(jwtService.calculateRefreshTokenExpiry()).thenReturn(LocalDateTime.now().plusDays(7));
-      when(jwtProperties.getAccessTokenTtl()).thenReturn(900_000L);
       when(refreshTokenRepository.save(any(RefreshToken.class)))
           .thenAnswer(inv -> inv.getArgument(0));
 
       // Act
-      AuthTokensResponseDto result = authService.login(request);
+      AuthResult result = authService.login(request);
 
       // Assert
       assertThat(result.accessToken()).isEqualTo(RAW_ACCESS_TOKEN);
       assertThat(result.refreshToken()).isEqualTo(RAW_REFRESH_TOKEN);
-      assertThat(result.tokenType()).isEqualTo("Bearer");
-      assertThat(result.expiresIn()).isEqualTo(900L);
-
+      assertThat(result.user()).isEqualTo(user);
       // Verify refresh token was persisted
       verify(refreshTokenRepository).save(any(RefreshToken.class));
     }
@@ -393,11 +389,10 @@ class AuthServiceTest {
       when(jwtService.generateRefreshToken(eq(LOCAL_USER_ID), anyString()))
           .thenReturn(RAW_REFRESH_TOKEN);
       when(jwtService.calculateRefreshTokenExpiry()).thenReturn(LocalDateTime.now().plusDays(7));
-      when(jwtProperties.getAccessTokenTtl()).thenReturn(900_000L);
       when(refreshTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       // Act
-      AuthTokensResponseDto result = authService.refresh(aRefreshRequest());
+      AuthResult result = authService.refresh(aRefreshRequest());
 
       // Assert
       assertThat(result.accessToken()).isEqualTo(RAW_ACCESS_TOKEN);

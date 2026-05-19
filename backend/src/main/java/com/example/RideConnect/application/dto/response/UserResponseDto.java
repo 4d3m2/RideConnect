@@ -22,6 +22,7 @@ public record UserResponseDto(
     String photo,
     boolean verified,
     boolean profileComplete,
+    String cin,
     UserStatus status,
     Set<Role> roles,
     BigDecimal rating,

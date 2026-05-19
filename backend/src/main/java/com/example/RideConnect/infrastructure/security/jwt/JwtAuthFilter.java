@@ -3,6 +3,7 @@ package com.example.RideConnect.infrastructure.security.jwt;
 import com.example.RideConnect.api.exception.ErrorResponse;
 import com.example.RideConnect.common.logging.ErrorMessages;
 import com.example.RideConnect.common.logging.LogMessages;
+import com.example.RideConnect.infrastructure.security.CookieService;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -59,6 +60,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
   private final JwtService jwtService;
   private final ObjectMapper objectMapper;
+  private final CookieService cookieService;
   /*
    * ObjectMapper for serializing ErrorResponse to JSON.
    * Injected (not new'd) — Spring Boot auto-configures it with
@@ -75,31 +77,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
       @NonNull FilterChain filterChain)
       throws ServletException, IOException {
 
-    // ── Step 1: Extract the Authorization header ───────────────
-    String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+    // ── Step 1: Extract token - cookie first , header fallback ───────────────
+    String rawToken = extractToken(request);
 
-    if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
+    if (rawToken == null) {
       /*
-       * No Bearer token present.
-       *
-       * We do NOT reject here — we pass through.
-       * Why? Because some endpoints are public (POST /auth/register,
-       * POST /auth/login) — they legitimately have no token.
-       *
-       * Spring Security's authorization rules (in SecurityConfig)
-       * will reject the request if the endpoint requires authentication
-       * and no SecurityContext is set.
-       *
-       * Our filter's job: AUTHENTICATE when a token is present.
-       * Authorization (allow/deny) is Spring Security's job.
+       * No token in cookie OR Authorization header.
+       * Pass through — public endpoints work fine,
+       * protected endpoints get 401 from Spring Security.
        */
       filterChain.doFilter(request, response);
       return;
     }
 
     // ── Step 2: Extract the raw token ─────────────────────────
-    String rawToken = authHeader.substring(BEARER_PREFIX.length());
-
     if (rawToken.isBlank()) {
       log.warn(LogMessages.JWT.FILTER_EMPTY_TOKEN(request.getRequestURI()));
       writeUnauthorizedResponse(response, request, ErrorMessages.AUTH.AUTHORIZATION_TOKEN_EMPTY());
@@ -307,5 +298,34 @@ public class JwtAuthFilter extends OncePerRequestFilter {
      *
      * Everything else goes through JWT verification.
      */
+  }
+
+  /**
+   * Extracts the JWT access token from the request.
+   *
+   * <p>Priority: 1. Cookie "accessToken" ← browser clients (httpOnly, XSS-safe) 2. Authorization
+   * header ← API tools (Postman, curl, mobile clients)
+   *
+   * <p>WHY support both? Browser clients use cookies — zero JS exposure. API tools and future
+   * mobile clients use Authorization headers. Supporting both makes development and testing
+   * practical without compromising browser security.
+   *
+   * <p>Security note: cookie takes priority. If a browser client somehow has both, the cookie wins
+   * — it's the secure path.
+   */
+  private String extractToken(HttpServletRequest request) {
+    // Check cookie first
+    String cookieToken = cookieService.extractAccessToken(request);
+    if (cookieToken != null) {
+      return cookieToken;
+    }
+
+    // Fall back to Authorization header
+    String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+    if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
+      return authHeader.substring(BEARER_PREFIX.length());
+    }
+
+    return null;
   }
 }

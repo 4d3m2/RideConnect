@@ -382,6 +382,7 @@ class UserServiceTest {
               null,
               true,
               true,
+              existingUser.getCin(),
               UserStatus.ACTIVE,
               existingUser.getRoles(),
               existingUser.getRating(),

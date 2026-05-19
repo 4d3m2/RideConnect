@@ -14,7 +14,8 @@ public class CorsConfig {
   public CorsFilter corsFilter() {
     CorsConfiguration config = new CorsConfiguration();
     config.setAllowCredentials(true); // allow cookies
-    config.setAllowedOrigins(List.of("http://localhost:3000")); // your frontend URL
+    config.setAllowedOrigins(
+        List.of("http://localhost:3000", "https://rideconnect.com")); // your frontend URL
     config.setAllowedHeaders(List.of("*"));
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
 
