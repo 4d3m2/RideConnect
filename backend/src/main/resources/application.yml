@@ -26,6 +26,23 @@ spring:
     resources:
       add-mappings: false
 
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+        # Timeouts prevent a slow SMTP server from hanging a thread
+        connection-timeout: 5000   # 5 seconds to establish connection
+        timeout: 5000   # 5 seconds for read operations
+        write-timeout: 5000   # 5 seconds for write operations
+
   security:
     oauth2:
       client:
@@ -49,8 +66,15 @@ app:
     refresh-secret: ${JWT_REFRESH_SECRET}  # different secret from access
     access-token-ttl: 900000               # 15 minutes in ms
     refresh-token-ttl: 604800000           # 7 days in ms
+
+  email:
+    from: ${MAIL_USERNAME}
+    from-name: ${MAIL_FROM_NAME}
+    verification-url: ${FRONTEND_URL}/verify-email
+    reset-url: ${FRONTEND_URL}/reset-password
+
   oauth2:
-    redirect-uri: ${redirect_uri}
+    redirect-uri: ${REDIRECT_URI}
     # The frontend URL — where we redirect after OAuth2 success
   cookie:
     secure: false # Dev only set to true on prod

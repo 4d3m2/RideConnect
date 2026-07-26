@@ -144,7 +144,8 @@ class AuthServiceSecurityTest {
       assertThat(result.message()).contains("If an account");
 
       verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-      verify(emailService).sendPasswordResetEmail(eq(user.getEmail()), anyString());
+      verify(emailService)
+          .sendPasswordResetEmail(eq(user.getEmail()), eq(user.getName()), anyString());
     }
 
     @Test
@@ -169,7 +170,7 @@ class AuthServiceSecurityTest {
        * This test directly verifies enumeration prevention.
        */
       verify(passwordResetTokenRepository, never()).save(any());
-      verify(emailService, never()).sendPasswordResetEmail(any(), any());
+      verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
     }
 
     @Test
@@ -185,7 +186,7 @@ class AuthServiceSecurityTest {
 
       // Assert — same response, silently dropped
       assertThat(result.message()).contains("If an account");
-      verify(emailService, never()).sendPasswordResetEmail(any(), any());
+      verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
 
@@ -209,7 +210,7 @@ class AuthServiceSecurityTest {
        * The response is identical to a successful request.
        * An attacker can't use rate limit errors to enumerate emails.
        */
-      verify(emailService, never()).sendPasswordResetEmail(any(), any());
+      verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
   }
