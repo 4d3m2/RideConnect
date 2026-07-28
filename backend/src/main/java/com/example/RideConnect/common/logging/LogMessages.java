@@ -390,15 +390,19 @@ public final class LogMessages {
       return "EMAIL_VERIFICATION_SENT userId=" + userId + " email=" + email;
     }
 
-    public static String PASSWORD_RESET_START(String email) {
+    public static String SEND_FAILED(String type, String email, String error) {
+      return "EMAIL_SEND_FAILED type=" + type + " email=" + email + " error=" + error;
+    }
+
+    public static String RESET_START(String email) {
       return "EMAIL_PASSWORD_RESET_START email=" + email;
     }
 
-    public static String PASSWORD_RESET_STUB(String link) {
+    public static String RESET_STUB(String link) {
       return "EMAIL_PASSWORD_RESET_STUB link=" + link;
     }
 
-    public static String PASSWORD_RESET_SENT(String email) {
+    public static String RESET_SENT(String email) {
       return "EMAIL_PASSWORD_RESET_SENT email=" + email;
     }
   }

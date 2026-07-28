@@ -118,7 +118,8 @@ public class AuthService {
      */
 
     // ── Send verification email (async) ────────────────────────
-    emailService.sendVerificationEmail(savedUser.getEmail(), savedUser.getId(), rawToken);
+    emailService.sendVerificationEmail(
+        savedUser.getEmail(), savedUser.getId(), savedUser.getName(), rawToken);
     /*
      * @Async means this returns immediately.
      * The email is sent in the background thread pool.
@@ -630,7 +631,7 @@ public class AuthService {
               passwordResetTokenRepository.save(resetToken);
 
               // ── Send email (async) ─────────────────────────────────
-              emailService.sendPasswordResetEmail(email, rawToken);
+              emailService.sendPasswordResetEmail(email, user.getName(), rawToken);
               /*
                * @Async — returns immediately.
                * The token is persisted before the async call,

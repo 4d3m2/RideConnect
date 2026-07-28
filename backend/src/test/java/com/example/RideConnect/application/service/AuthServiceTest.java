@@ -89,6 +89,7 @@ class AuthServiceTest {
           .sendVerificationEmail(
               eq(savedUser.getEmail()),
               eq(savedUser.getId()),
+              eq(savedUser.getName()),
               anyString() // raw token — random UUID, can't predict exact value
               );
     }
@@ -108,7 +109,7 @@ class AuthServiceTest {
       // Fail fast — CIN check should never run
       verify(userRepository, never()).existsByCin(any());
       verify(userRepository, never()).save(any());
-      verify(emailService, never()).sendVerificationEmail(any(), any(), any());
+      verify(emailService, never()).sendVerificationEmail(any(), any(), any(), any());
     }
 
     @Test
@@ -125,7 +126,7 @@ class AuthServiceTest {
           .hasMessageContaining(request.cin());
 
       verify(userRepository, never()).save(any());
-      verify(emailService, never()).sendVerificationEmail(any(), any(), any());
+      verify(emailService, never()).sendVerificationEmail(any(), any(), any(), any());
     }
 
     @Test

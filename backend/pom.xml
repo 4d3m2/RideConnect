@@ -116,6 +116,11 @@
 			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
 
+		<dependency>
+			<groupId>org.thymeleaf</groupId>
+			<artifactId>thymeleaf-spring6</artifactId>
+		</dependency>
+
 		<!-- ═══════════════════════════════════════════
                     TESTING
                ════════════════════════════════════════════ -->
