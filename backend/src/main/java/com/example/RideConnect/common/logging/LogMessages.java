@@ -481,4 +481,59 @@ public final class LogMessages {
       return "HANDLER_ROUTE_NOT_FOUND method=" + method + " path=" + path;
     }
   }
+
+  public static final class RATE_LIMIT {
+    private RATE_LIMIT() {}
+
+    public static String EXCEEDED(String key) {
+      return "RATE_LIMIT_EXCEEDED key=" + key;
+    }
+
+    public static String CHECKED(String operation, String identifier, long count, int max) {
+      return "RATE_LIMIT_CHECK operation="
+          + operation
+          + " identifier="
+          + identifier
+          + " count="
+          + count
+          + "/"
+          + max;
+    }
+  }
+
+  public static final class CACHE {
+    private CACHE() {}
+
+    public static String HIT(String cache, String key) {
+      return "CACHE_HIT cache=" + cache + " key=" + key;
+    }
+
+    public static String EVICT(String cache, String key) {
+      return "CACHE_EVICT cache=" + cache + " key=" + key;
+    }
+
+    public static String UNAVAILABLE(String reason) {
+      return "CACHE_UNAVAILABLE reason=" + reason;
+    }
+  }
+
+  public static final class QUEUE {
+    private QUEUE() {}
+
+    public static String EMAIL_ENQUEUED(String type, String email) {
+      return "EMAIL_QUEUE_ENQUEUED type=" + type + " email=" + email;
+    }
+
+    public static String EMAIL_PROCESSING(String type, String email) {
+      return "EMAIL_QUEUE_PROCESSING type=" + type + " email=" + email;
+    }
+
+    public static String EMAIL_PROCESSED(String type, String email) {
+      return "EMAIL_QUEUE_PROCESSED type=" + type + " email=" + email;
+    }
+
+    public static String EMAIL_FAILED(String type, String email, String error) {
+      return "EMAIL_QUEUE_FAILED type=" + type + " email=" + email + " error=" + error;
+    }
+  }
 }

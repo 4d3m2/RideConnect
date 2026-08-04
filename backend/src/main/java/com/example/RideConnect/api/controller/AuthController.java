@@ -7,7 +7,10 @@ import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.service.AuthResult;
 import com.example.RideConnect.application.service.AuthService;
 import com.example.RideConnect.common.ApiRoutes;
+import com.example.RideConnect.common.annotation.RateLimit;
+import com.example.RideConnect.common.ratelimit.RateLimitScope;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
+import com.example.RideConnect.infrastructure.redis.RateLimiterService;
 import com.example.RideConnect.infrastructure.security.CookieService;
 import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +31,7 @@ public class AuthController {
   private final AuthService authService;
   private final CookieService cookieService;
   private final UserMapper userMapper;
+  private final RateLimiterService rateLimiterService;
 
   // ── POST /api/v1/auth/register ────────────────────────────────
   @PostMapping("/register")
@@ -54,6 +58,12 @@ public class AuthController {
 
   // ── POST /api/v1/auth/login ───────────────────────────────────
   @PostMapping("/login")
+  @RateLimit(
+      scope = RateLimitScope.IP,
+      limit = 5,
+      windowSeconds = 300,
+      failClosed = false,
+      message = "Too many login attempts. Please try again in 5 minutes.")
   public ResponseEntity<UserResponseDto> login(
       @Valid @RequestBody LoginRequestDto dto, HttpServletResponse response) {
 
@@ -114,6 +124,12 @@ public class AuthController {
    * Always returns the same success message.
    */
   @PostMapping("/request-reset")
+  @RateLimit(
+      scope = RateLimitScope.EMAIL,
+      limit = 3,
+      windowSeconds = 3600,
+      failClosed = false,
+      message = "Too many reset requests for this email. Please try again in 5 minutes.")
   public ResponseEntity<MessageResponseDto> requestPasswordReset(
       @RequestParam @Email String email) {
     return ResponseEntity.ok(authService.requestPasswordReset(email));
@@ -145,5 +161,13 @@ public class AuthController {
     }
 
     return token;
+  }
+
+  private String extractClientIp(HttpServletRequest request) {
+    String forwarded = request.getHeader("X-Forwarded-For");
+    if (forwarded != null && !forwarded.isBlank()) {
+      return forwarded.split(",")[0].trim();
+    }
+    return request.getRemoteAddr();
   }
 }
