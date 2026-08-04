@@ -47,11 +47,7 @@ public class RateLimiterService {
       return true;
 
     } catch (RedisConnectionFailureException ex) {
-      log.error(
-          "RATE_LIMITER_UNAVAILABLE key={} failClosed={} error={}",
-          redisKey,
-          failClosed,
-          ex.getMessage());
+      log.error(LogMessages.RATE_LIMIT.UNAVAILABLE(redisKey, failClosed, ex.getMessage()));
       return !failClosed;
     }
   }

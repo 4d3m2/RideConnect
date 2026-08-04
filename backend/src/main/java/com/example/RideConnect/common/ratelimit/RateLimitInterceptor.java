@@ -2,6 +2,7 @@ package com.example.RideConnect.common.ratelimit;
 
 import com.example.RideConnect.api.exception.TooManyRequestsException;
 import com.example.RideConnect.common.annotation.RateLimit;
+import com.example.RideConnect.common.logging.ErrorMessages;
 import com.example.RideConnect.infrastructure.redis.RateLimiterService;
 import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -71,18 +72,17 @@ public class RateLimitInterceptor implements HandlerInterceptor {
   private String extractEmail(HttpServletRequest request) {
     String email = request.getParameter("email");
     if (email != null && !email.isBlank()) return email;
-    throw new IllegalStateException(
-        "EMAIL scope requires an 'email' query parameter on this endpoint");
+    throw new IllegalStateException(ErrorMessages.RATE_LIMIT.EMAIL_REQUIRED());
   }
 
   private String extractUserId() {
     var auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth == null || !auth.isAuthenticated()) {
-      throw new IllegalStateException("USER_ID scope requires an authenticated request");
+      throw new IllegalStateException(ErrorMessages.RATE_LIMIT.AUTHENTICATED_REQUEST());
     }
     if (auth.getPrincipal() instanceof AuthenticatedUser principal) {
       return principal.getUserId().toString();
     }
-    throw new IllegalStateException("USER_ID scope requires AuthenticatedUser principal");
+    throw new IllegalStateException(ErrorMessages.RATE_LIMIT.AUTHENTICATED_USER());
   }
 }

@@ -480,6 +480,10 @@ public final class LogMessages {
     public static String ROUTE_NOT_FOUND(String method, String path) {
       return "HANDLER_ROUTE_NOT_FOUND method=" + method + " path=" + path;
     }
+
+    public static String RATE_LIMITED(String path, Long retryAfter) {
+      return "HANDLER_RATE_LIMITED path=" + path + " retryAfter=" + retryAfter;
+    }
   }
 
   public static final class RATE_LIMIT {
@@ -498,6 +502,10 @@ public final class LogMessages {
           + count
           + "/"
           + max;
+    }
+
+    public static String UNAVAILABLE(String key, boolean failClosed, String error) {
+      return "RATE_LIMITER_UNAVALABLE key=" + key + " failClosed=" + failClosed + " error=" + error;
     }
   }
 

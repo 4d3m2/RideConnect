@@ -223,10 +223,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(TooManyRequestsException.class)
   public ResponseEntity<ErrorResponse> handleTooManyRequests(
       TooManyRequestsException ex, HttpServletRequest request) {
-    log.warn(
-        "HANDLER_RATE_LIMITED path={} retryAfter={}s",
-        request.getRequestURI(),
-        ex.getRetryAfterSeconds());
+    log.warn(LogMessages.HANDLER.RATE_LIMITED(request.getRequestURI(), ex.getRetryAfterSeconds()));
 
     return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
