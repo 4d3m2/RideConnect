@@ -235,4 +235,20 @@ public class ErrorMessages {
       return "No endpoint found for " + method + " " + path;
     }
   }
+
+  public static final class RATE_LIMIT {
+    private RATE_LIMIT() {}
+
+    public static String EMAIL_REQUIRED() {
+      return "EMAIL scope requires an 'email' query parameter on this endpoint";
+    }
+
+    public static String AUTHENTICATED_REQUEST() {
+      return "USER_ID scope requires an authenticated request";
+    }
+
+    public static String AUTHENTICATED_USER() {
+      return "USER_ID scope requires an AuthenticatedUser principal";
+    }
+  }
 }

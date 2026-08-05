@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import javax.naming.AuthenticationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -216,6 +217,21 @@ public class GlobalExceptionHandler {
                 HttpStatus.NOT_FOUND,
                 "ROUTE_NOT_FOUND",
                 ErrorMessages.GENERAL.ROUTE_NOT_FOUND(ex.getHttpMethod(), request.getRequestURI()),
+                request.getRequestURI()));
+  }
+
+  @ExceptionHandler(TooManyRequestsException.class)
+  public ResponseEntity<ErrorResponse> handleTooManyRequests(
+      TooManyRequestsException ex, HttpServletRequest request) {
+    log.warn(LogMessages.HANDLER.RATE_LIMITED(request.getRequestURI(), ex.getRetryAfterSeconds()));
+
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+        .body(
+            ErrorResponse.of(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "TOO_MANY_REQUESTS",
+                ex.getMessage(),
                 request.getRequestURI()));
   }
 }
