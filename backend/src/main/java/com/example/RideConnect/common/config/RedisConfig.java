@@ -1,4 +1,4 @@
-package com.example.RideConnect.infrastructure.redis;
+package com.example.RideConnect.common.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

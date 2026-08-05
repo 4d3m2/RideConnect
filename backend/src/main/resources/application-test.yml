@@ -16,3 +16,6 @@ spring:
 
   flyway:
     enable: false
+
+  cache:
+    type: none
