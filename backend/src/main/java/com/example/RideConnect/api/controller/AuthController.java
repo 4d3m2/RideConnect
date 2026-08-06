@@ -150,7 +150,6 @@ public class AuthController {
   }
 
   // Private Helper
-
   private String requireRefreshToken(HttpServletRequest request, HttpServletResponse response) {
 
     String token = cookieService.extractRefreshToken(request);

@@ -8,6 +8,7 @@ import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
 import com.example.RideConnect.application.dto.response.PageResponse;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.port.UserRepository;
+import com.example.RideConnect.common.config.CacheConfig;
 import com.example.RideConnect.common.logging.ErrorMessages;
 import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.domain.entity.User;
@@ -18,6 +19,8 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -71,6 +74,7 @@ public class UserService {
   // FIND ONE
   // ═══════════════════════════════════════════════════════════════
 
+  @Cacheable(value = CacheConfig.CACHE_USERS, key = "#id")
   public UserResponseDto findOne(UUID id) {
     log.info(LogMessages.USER.FETCH_ONE_START(id));
 
@@ -116,6 +120,7 @@ public class UserService {
   // ═══════════════════════════════════════════════════════════════
 
   @Transactional
+  @CacheEvict(value = CacheConfig.CACHE_USERS, key = "#id")
   public UserResponseDto update(UUID id, UpdateUserRequestDto dto) {
     log.info(LogMessages.USER.UPDATE_START(id));
 
@@ -147,6 +152,7 @@ public class UserService {
   // ═══════════════════════════════════════════════════════════════
 
   @Transactional
+  @CacheEvict(value = CacheConfig.CACHE_USERS, key = "#id")
   public void delete(UUID id) {
     log.info(LogMessages.USER.DELETE_START(id));
 
@@ -209,6 +215,7 @@ public class UserService {
    * @param dto the required fields
    */
   @Transactional
+  @CacheEvict(value = CacheConfig.CACHE_USERS, key = "#id")
   public UserResponseDto completeProfile(UUID userId, CompleteProfileRequestDto dto) {
     log.info(LogMessages.USER.COMPLETE_PROFILE_START(userId));
 
