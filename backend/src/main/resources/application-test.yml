@@ -18,4 +18,4 @@ spring:
     enable: false
 
   cache:
-    type: none
+    enable: false
