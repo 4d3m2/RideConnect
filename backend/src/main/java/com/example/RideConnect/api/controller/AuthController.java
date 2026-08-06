@@ -150,7 +150,6 @@ public class AuthController {
   }
 
   // Private Helper
-
   private String requireRefreshToken(HttpServletRequest request, HttpServletResponse response) {
 
     String token = cookieService.extractRefreshToken(request);
@@ -161,13 +160,5 @@ public class AuthController {
     }
 
     return token;
-  }
-
-  private String extractClientIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
   }
 }
