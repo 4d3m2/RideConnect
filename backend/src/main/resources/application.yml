@@ -107,5 +107,12 @@ app:
   cache:
     users-ttl-seconds: 300
 
+  email-queue:
+    queue-key:       rideconnect:email:queue
+    dead-letter-key: rideconnect:email:queue:dead
+    max-retries:     3
+    poll-interval-ms: 3000
+    worker:
+      enabled: true
 server:
   port: 8080

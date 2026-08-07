@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 /**
@@ -38,7 +37,6 @@ public class EmailService {
   private final EmailProperties emailProperties;
 
   // VERIFICATION EMAIL
-  @Async("emailTaskExecutor")
   public void sendVerificationEmail(String email, UUID userId, String name, String rawToken) {
 
     log.info(LogMessages.EMAIL.VERIFICATION_START(userId, email));
@@ -63,7 +61,6 @@ public class EmailService {
   }
 
   // PASSWORD RESET EMAIL
-  @Async("emailTaskExecutor")
   public void sendPasswordResetEmail(String email, String name, String rawToken) {
 
     log.info(LogMessages.EMAIL.RESET_START(email));

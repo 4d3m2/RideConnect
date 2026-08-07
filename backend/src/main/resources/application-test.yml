@@ -19,3 +19,7 @@ spring:
 
   cache:
     enable: false
+
+  email-queue:
+    worker:
+      enabled: false
