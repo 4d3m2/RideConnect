@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * logout for a specific user (revokeAll) - System health summary
  */
 @RestController
-@RequestMapping(ApiRoutes.CLEANUP_BASE)
+@RequestMapping(ApiRoutes.ADMIN_BASE)
 @RequiredArgsConstructor
 @PreAuthorize("hasAuthority('ROLE_ADMIN')")
 /*
@@ -31,7 +31,7 @@ public class AdminController {
 
   private final TokenCleanupService tokenCleanupService;
 
-  @PostMapping("/run")
+  @PostMapping("/cleanup")
   public ResponseEntity<TokenCleanupService.CleanupSummary> runCleanup() {
     return ResponseEntity.ok(tokenCleanupService.runAllCleanupNow());
   }
