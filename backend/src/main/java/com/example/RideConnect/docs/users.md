@@ -112,6 +112,8 @@ public enum Sex {
 | `POST` | `/` | Public | Create new user account |
 | `GET` | `/{id}` | ROLE_ADMIN, ROLE_DRIVER, ROLE_PASSENGER | Get user by ID |
 | `GET` | `/` | ROLE_ADMIN | Get all users (paginated) |
+| `GET` | `/me` | Authenticated | Get current authenticated user |
+| `PUT` | `/{id}/complete-profile` | ADMIN or Owner | Complete OAuth2 user profile after first login |
 | `PUT` | `/{id}` | ADMIN or Owner | Update user profile |
 | `DELETE` | `/{id}` | ROLE_ADMIN | Delete user (soft delete) |
 | `GET` | `/role/{role}` | ROLE_ADMIN | Get users by role |

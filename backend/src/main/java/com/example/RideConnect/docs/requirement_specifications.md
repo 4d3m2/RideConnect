@@ -1,4 +1,3 @@
-# Software Requirements Specification (SRS)
 
 ## 1. System Overview
 

@@ -33,6 +33,18 @@ Email settings come from:
 - `spring.mail.*` for SMTP connection details
 - `app.email.*` for sender info and frontend URLs
 
+## Email Queue
+
+The application uses a Redis-backed email queue to decouple email generation from SMTP delivery.
+
+- `EmailQueuePort` defines the queue contract.
+- `RedisEmailQueue` serializes `EmailJob` objects to JSON and pushes them into a Redis list.
+- `EmailQueueWorker` polls the queue on a schedule and dispatches jobs to `EmailService`.
+- Failed jobs are retried up to `app.email-queue.max-retries`, and then moved to a dead letter queue.
+- Queue keys are configured by `app.email-queue.queue-key` and `app.email-queue.dead-letter-key`.
+
+The queue worker is enabled by `app.email-queue.worker.enabled` and polls at `app.email-queue.poll-interval-ms`.
+
 ## Notes
 
 - Email sending is asynchronous, so it does not block API requests

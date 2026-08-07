@@ -1,31 +1,38 @@
-# Ride-Sharing Platform
+# RideConnect
 
-## Project Description
+## Overview
 
-A ride-sharing platform where drivers publish trips and passengers search and request bookings. The system is designed with a strong focus on consistency, scalability, and reliability, ensuring safe concurrent booking operations and a clear separation of concerns across services.
+RideConnect is a ride-sharing project with an implemented backend authentication and user management platform, plus a Next.js frontend focused on auth flows and a protected dashboard. The current codebase includes:
 
-This project is currently in the **concept and design phase**.
+* Backend: Spring Boot 4, Spring Security, JWT access/refresh cookies, OAuth2 login, email verification, password reset, Redis, Flyway, and user/account management.
+* Frontend: Next.js 16 + React 19 + TypeScript auth UI, custom Axios client, and cookie-based session refresh.
 
----
-
-## Goals
-
-* Provide a reliable and consistent booking workflow
-* Ensure concurrency-safe seat allocation (no overbooking)
-* Enable efficient trip discovery and matching
-* Maintain a clean, scalable architecture
-* Support auditability and secure user management
-* Lay a strong foundation for future extensions (payments, messaging, mobile)
+The ride/trip booking domain is still planned and not yet implemented in code.
 
 ---
 
-## Non-Goals (Phase 1)
+## Current Status
 
-* Payment processing integration
-* Real-time messaging system
-* Advanced recommendation engine
-* Microservices architecture (initially monolithic)
-* Native mobile applications
+### Implemented
+
+* Backend authentication and authorization
+* Local user registration/login
+* Email verification flow
+* Password reset flow
+* OAuth2 social login (Google, GitHub)
+* JWT access + refresh token handling
+* HTTP-only cookie session management
+* Redis integration and caching support
+* Flyway database migration support
+* Backend module docs in `backend/src/main/java/com/example/RideConnect/docs`
+* Frontend auth pages: login, register, forgot password, reset password, verify email, OAuth2 callback, dashboard
+
+### Not yet implemented
+
+* Trip publishing, search, and booking
+* Driver/passenger trip lifecycle management
+* Payment or messaging integration
+* Full admin oversight features beyond auth
 
 ---
 
@@ -33,171 +40,85 @@ This project is currently in the **concept and design phase**.
 
 ### Backend
 
-* **Spring Boot** (Java)
-* **Spring Security** (authentication & authorization)
-* **JPA / Hibernate** (ORM)
+* Java 21
+* Spring Boot 4.0.5
+* Spring Security
+* Spring Data JPA / Hibernate
+* Flyway
+* PostgreSQL
+* Redis
+* JJWT
+* Spring Mail
 
 ### Frontend
 
-* **Next.js** (React framework)
+* Next.js 16.2.4
+* React 19
+* TypeScript 5.7.3
+* Axios
+* @tanstack/react-query
+* Zustand
+* Radix UI
+* Tailwind CSS 4
+* ESLint + Prettier
 
-### Database
+### Root
 
-* **PostgreSQL**
-
-### Caching
-
-* **Redis**
-
-  * Search result caching
-  * Frequently accessed data
-
-### Infrastructure (Planned)
-
-* Reverse Proxy (e.g., Nginx)
-* Docker (containerization)
-* CI/CD pipeline (future)
+* Husky prepare script configured in `package.json`
 
 ---
 
-## High-Level Architecture
+## Project Layout
 
 ```
-[ Browser ]
-      ↓
-[ Next.js Frontend ]
-      ↓
-[ Reverse Proxy ]
-      ↓
-[ Spring Boot Backend ]
-      ↓
- ┌───────────────┬───────────────┐
- │               │               │
-[ PostgreSQL ]  [ Redis Cache ]
+backend/          # Spring Boot backend service
+frontend/         # Next.js frontend app
+README.md         # Root project overview and setup
+package.json      # Root npm config (husky prepare)
 ```
 
-### Request Flow
+### Backend structure
 
-1. User interacts via browser
-2. Request hits Next.js frontend
-3. Forwarded through reverse proxy
-4. Backend processes request
-5. Data retrieved from:
+```
+backend/src/main/java/com/example/RideConnect/
+  ├── api/            # REST controllers
+  ├── application/    # services, DTOs, ports
+  ├── domain/         # entities and enums
+  ├── infrastructure/ # persistence, security, email, queue, cache
+  ├── common/         # config, validation, logging, rate limiting
+  ├── docs/           # backend design and API documentation
+  └── BackendApplication.java
+```
 
-   * Redis (if cached)
-   * PostgreSQL (fallback / persistence)
-6. Response returned to client
+### Frontend structure
+
+```
+frontend/src/app/           # Next.js app routes
+frontend/src/components/    # UI and auth components
+frontend/src/lib/           # API client, auth hooks, constants, utils
+frontend/src/styles/        # global styles
+```
 
 ---
 
-## Project Structure (Backend)
+## Local Setup
 
-Enterprise-grade layered architecture:
+### Backend
 
-```
-src/main/java/com/project/
-
-├── config/          # Security, Redis, Web config
-├── controller/      # REST controllers (API layer)
-├── service/         # Business logic
-├── repository/      # Data access (JPA repositories)
-├── model/           # Entity models (database mapping)
-├── dto/             # Data Transfer Objects
-├── mapper/          # Entity <-> DTO mapping
-├── exception/       # Custom exceptions & handlers
-├── security/        # Authentication & authorization logic
-├── util/            # Utility classes
-└── Application.java
-```
-
-### Key Principles
-
-* Clear separation of concerns
-* DTO-based API boundaries
-* Transactional service layer
-* Repository abstraction over persistence
-* Centralized exception handling
-
----
-
-## Core Features
-
-### Authentication & Users
-
-* Registration with email verification
-* Secure login/logout (JWT-based)
-* Profile management
-
-### Trips (Driver)
-
-* Create, update, cancel trips
-* Define route, time, pricing, seats
-* Manage trip lifecycle (draft → active → completed)
-
-### Search (Passenger)
-
-* Search by origin/destination
-* Filtering (price, time, rating)
-* Pagination + caching
-
-### Booking System
-
-* Booking requests (pending → accepted/rejected)
-* Multi-seat booking support
-* Strict overbooking prevention
-* Atomic operations for:
-
-  * Booking acceptance
-  * Seat updates
-  * Cancellation handling
-
-### Cancellation Logic
-
-* Passenger and driver cancellation policies
-* Time-based penalties (conceptual in phase 1)
-* Immediate seat release
-
-### Ratings
-
-* Post-trip rating system
-* One rating per passenger per trip
-* Aggregated driver score
-
-### Admin (Planned)
-
-* User moderation
-* Trip oversight
-* System monitoring
-
----
-
-## Getting Started (Planned)
-
-### Prerequisites
-
-* Java 17+
-* Node.js (LTS)
-* PostgreSQL
-* Redis
-* Docker (optional)
-
-### Setup خطوات (Expected)
-
-#### 1. Clone repository
-
-```bash
-git clone <repo-url>
-cd project
-```
-
-#### 2. Backend setup
+1. Open a terminal in `backend`
+2. Run:
 
 ```bash
 cd backend
 ./mvnw spring-boot:run
 ```
 
-#### 3. Frontend setup
+The backend listens on `http://localhost:8080` by default.
+
+### Frontend
+
+1. Open a terminal in `frontend`
+2. Install dependencies and start the app:
 
 ```bash
 cd frontend
@@ -205,32 +126,60 @@ npm install
 npm run dev
 ```
 
-#### 4. Configure environment variables
-
-* Database connection (PostgreSQL)
-* Redis configuration
-* JWT secrets
+The frontend listens on `http://localhost:3000` by default.
 
 ---
 
-## Status
+## Environment Configuration
 
-**Current Phase:**
+The backend reads `application.yml` and imports `classpath:secrets.properties`. Example values are present in `backend/src/main/resources/secrets.properties`.
 
-* Requirements defined
-* Architecture designed
-* No implementation yet
+### Important backend variables
 
-**Next Steps:**
+* `spring_datasource_url`
+* `spring_datasource_username`
+* `spring_datasource_password`
+* `spring_jpa_hibernate_ddl_auto`
+* `spring_jpa_show_sql`
+* `REDIS_HOST`
+* `REDIS_PORT`
+* `REDIS_PASSWORD`
+* `MAIL_HOST`
+* `MAIL_PORT`
+* `MAIL_USERNAME`
+* `MAIL_PASSWORD`
+* `MAIL_FROM_NAME`
+* `JWT_ACCESS_SECRET`
+* `JWT_REFRESH_SECRET`
+* `GOOGLE_CLIENT_ID`
+* `GOOGLE_CLIENT_SECRET`
+* `FRONTEND_URL`
+* `REDIRECT_URI`
 
-* Define database schema
-* Set up project scaffolding (backend + frontend)
-* Implement authentication module
-* Implement core booking flow (MVP)
+### Frontend variables
+
+* `NEXT_PUBLIC_API_URL` — overrides the default backend URL `http://localhost:8080`
+
+---
+
+## Useful Commands
+
+### Backend
+
+* `./mvnw spring-boot:run`
+* `./mvnw test`
+
+### Frontend
+
+* `npm run dev`
+* `npm run build`
+* `npm run lint`
+* `npm run format`
 
 ---
 
 ## Notes
 
-The system is designed with scalability and correctness in mind from the start, especially around concurrency-sensitive operations like booking and seat allocation.
-Implementation will prioritize correctness over feature breadth in early stages.
+* The frontend does not use `next-auth`; it uses a custom auth implementation with HTTP-only cookies and transparent refresh handling in `frontend/src/lib/api/client.ts`.
+* The backend currently focuses on secure user authentication, authorization, and account workflows.
+* The current codebase does not yet include a ride/trip booking engine.

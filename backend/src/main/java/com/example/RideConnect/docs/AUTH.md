@@ -29,12 +29,12 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 |---|---|---|---|
 | `/register` | Register a new local user | No | Creates PENDING user and sends verification email |
 | `/verify-email?token=...` | Verify email & activate account | No | Activates user after token validation |
-| `/login` | Authenticate with email/password | No | Issues access + refresh tokens |
-| `/refresh` | Rotate refresh token | No | Issues new token pair and revokes old refresh token |
-| `/logout` | Log out current session | Yes | Uses access token claims to revoke refresh token |
-| `/change-password` | Change password for authenticated local user | Yes | Requires current password |
+| `/login` | Authenticate with email/password | No | Issues access + refresh tokens via secure httpOnly cookies, returns user info only |
+| `/refresh` | Rotate refresh token | No | Issues new token pair via secure httpOnly cookies and revokes old refresh token |
+| `/logout` | Log out current session | Yes | Uses access token claims to revoke refresh token and clears cookies |
+| `/change-password` | Change password for authenticated local user | Yes | Requires current password and clears cookies on success |
 | `/request-reset?email=...` | Request password reset email | No | Sends reset email if user exists (silent on OAuth2) |
-| `/reset-password` | Reset password using token | No | Uses reset token plus new password |
+| `/reset-password` | Reset password using token | No | Uses reset token plus new password and clears token cookies |
 
 ## Local Authentication Flow
 
