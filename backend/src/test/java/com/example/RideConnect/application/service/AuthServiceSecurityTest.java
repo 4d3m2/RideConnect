@@ -10,12 +10,13 @@ import com.example.RideConnect.api.exception.UnauthorizedException;
 import com.example.RideConnect.application.dto.request.ChangePasswordRequestDto;
 import com.example.RideConnect.application.dto.request.ResetPasswordRequestDto;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
+import com.example.RideConnect.application.port.EmailQueuePort;
 import com.example.RideConnect.application.port.PasswordResetTokenRepository;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.PasswordResetToken;
 import com.example.RideConnect.domain.entity.User;
-import com.example.RideConnect.infrastructure.email.EmailService;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
@@ -38,7 +39,7 @@ class AuthServiceSecurityTest {
   @Mock private JwtService jwtService;
   @Mock private JwtProperties jwtProperties;
   @Mock private PasswordEncoder passwordEncoder;
-  @Mock private EmailService emailService;
+  @Mock private EmailQueuePort emailQueuePort;
 
   @InjectMocks private AuthService authService;
 
@@ -144,8 +145,13 @@ class AuthServiceSecurityTest {
       assertThat(result.message()).contains("If an account");
 
       verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-      verify(emailService)
-          .sendPasswordResetEmail(eq(user.getEmail()), eq(user.getName()), anyString());
+      verify(emailQueuePort)
+          .enqueue(
+              argThat(
+                  job ->
+                      job.to().equals(user.getEmail())
+                          && job.name().equals(user.getName())
+                          && job.type() == EmailJobType.PASSWORD_RESET));
     }
 
     @Test
@@ -170,7 +176,7 @@ class AuthServiceSecurityTest {
        * This test directly verifies enumeration prevention.
        */
       verify(passwordResetTokenRepository, never()).save(any());
-      verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
+      verify(emailQueuePort, never()).enqueue(any());
     }
 
     @Test
@@ -186,7 +192,7 @@ class AuthServiceSecurityTest {
 
       // Assert — same response, silently dropped
       assertThat(result.message()).contains("If an account");
-      verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
+      verify(emailQueuePort, never()).enqueue(any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
 
@@ -210,7 +216,7 @@ class AuthServiceSecurityTest {
        * The response is identical to a successful request.
        * An attacker can't use rate limit errors to enumerate emails.
        */
-      verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
+      verify(emailQueuePort, never()).enqueue(any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
   }

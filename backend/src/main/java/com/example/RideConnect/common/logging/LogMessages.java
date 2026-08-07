@@ -1,8 +1,10 @@
 package com.example.RideConnect.common.logging;
 
 import com.example.RideConnect.domain.enums.Role;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
 import java.util.Set;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
 
 /**
  * Centralized log message constants
@@ -525,23 +527,61 @@ public final class LogMessages {
     }
   }
 
+  // LogMessages.java — ADD:
+
   public static final class QUEUE {
+
     private QUEUE() {}
 
-    public static String EMAIL_ENQUEUED(String type, String email) {
+    public static String ENQUEUED(String type, String email) {
       return "EMAIL_QUEUE_ENQUEUED type=" + type + " email=" + email;
     }
 
-    public static String EMAIL_PROCESSING(String type, String email) {
+    public static String PROCESSING(String type, String email) {
       return "EMAIL_QUEUE_PROCESSING type=" + type + " email=" + email;
     }
 
-    public static String EMAIL_PROCESSED(String type, String email) {
+    public static String PROCESSED(String type, String email) {
       return "EMAIL_QUEUE_PROCESSED type=" + type + " email=" + email;
     }
 
-    public static String EMAIL_FAILED(String type, String email, String error) {
+    public static String FAILED(String type, String email, String error) {
       return "EMAIL_QUEUE_FAILED type=" + type + " email=" + email + " error=" + error;
+    }
+
+    public static String DEAD_LETTERED(String type, String email, int retries) {
+      return "EMAIL_QUEUE_DEAD_LETTERED type=" + type + " email=" + email + " retries=" + retries;
+    }
+
+    public static String REQUEUED(String type, String email, int attempt, int max) {
+      return "EMAIL_QUEUE_REQUEUED type="
+          + type
+          + " email="
+          + email
+          + " attempt="
+          + attempt
+          + "/"
+          + max;
+    }
+
+    public static String EMAIL_SERIALIZE_FAIL(EmailJobType type, String email) {
+      return "EMAIL_QUEUE_SERIALIZE_FAILED type=" + type + " email=" + email;
+    }
+
+    public static String EMAIL_QUEUE_UNAVAILABLE(EmailJobType type, String email, String error) {
+      return "EMAIL_QUEUE_UNAVAILABLE type=" + type + " email=" + email + " error=" + error;
+    }
+
+    public static String EMAIL_POLL_UNAVAILABLE(String error) {
+      return "EMAIL_QUEUE_POOL_UNAVAILABLE error= " + error;
+    }
+
+    public static String EMAIL_QUEUE_DESERIALIZE_FAILED(JacksonException ex) {
+      return "EMAIL_QUEUE_DESERIALIZE_FAILED error= " + ex;
+    }
+
+    public static String EMAIL_DEAD_LETTER_FAILED(EmailJobType type, String email, Exception ex) {
+      return "EMAIL_DEAD_LETTER_FAILED type=" + type + " email=" + email + ex;
     }
   }
 }

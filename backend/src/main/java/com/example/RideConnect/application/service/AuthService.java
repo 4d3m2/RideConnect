@@ -4,6 +4,7 @@ import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UnauthorizedException;
 import com.example.RideConnect.application.dto.request.*;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
+import com.example.RideConnect.application.port.EmailQueuePort;
 import com.example.RideConnect.application.port.PasswordResetTokenRepository;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
 import com.example.RideConnect.application.port.UserRepository;
@@ -14,7 +15,7 @@ import com.example.RideConnect.domain.entity.RefreshToken;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.UserStatus;
-import com.example.RideConnect.infrastructure.email.EmailService;
+import com.example.RideConnect.infrastructure.email.EmailJob;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
 import com.example.RideConnect.infrastructure.security.jwt.TokenClaims;
@@ -51,7 +52,7 @@ public class AuthService {
   private final JwtService jwtService;
   private final JwtProperties jwtProperties;
   private final PasswordEncoder passwordEncoder;
-  private final EmailService emailService;
+  private final EmailQueuePort emailQueuePort;
   private final PasswordResetTokenRepository passwordResetTokenRepository;
 
   /*
@@ -118,9 +119,9 @@ public class AuthService {
      */
 
     // ── Send verification email (async) ────────────────────────
-    emailService.sendVerificationEmail(
-        savedUser.getEmail(), savedUser.getId(), savedUser.getName(), rawToken);
-    /*
+    emailQueuePort.enqueue(
+        EmailJob.verification(
+            savedUser.getEmail(), savedUser.getName(), rawToken, savedUser.getId())); /*
      * @Async means this returns immediately.
      * The email is sent in the background thread pool.
      * This HTTP request returns without waiting for the email.
@@ -631,8 +632,8 @@ public class AuthService {
               passwordResetTokenRepository.save(resetToken);
 
               // ── Send email (async) ─────────────────────────────────
-              emailService.sendPasswordResetEmail(email, user.getName(), rawToken);
-              /*
+              emailQueuePort.enqueue(
+                  EmailJob.passwordReset(user.getEmail(), user.getName(), rawToken)); /*
                * @Async — returns immediately.
                * The token is persisted before the async call,
                * so even if the email task is delayed, the token
@@ -657,8 +658,6 @@ public class AuthService {
      *
      * TODO: Add timing normalization for the not-found path.
      */
-
-    log.info(LogMessages.AUTH.RESET_REQUEST_QUEUED(email));
 
     return MessageResponseDto.of(ErrorMessages.AUTH.PASSWORD_RESET_REQUESTED());
     /*

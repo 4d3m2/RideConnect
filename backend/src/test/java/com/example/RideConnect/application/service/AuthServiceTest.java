@@ -10,12 +10,13 @@ import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UnauthorizedException;
 import com.example.RideConnect.application.dto.request.*;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
+import com.example.RideConnect.application.port.EmailQueuePort;
 import com.example.RideConnect.application.port.PasswordResetTokenRepository;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.RefreshToken;
 import com.example.RideConnect.domain.entity.User;
-import com.example.RideConnect.infrastructure.email.EmailService;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
@@ -43,7 +44,7 @@ class AuthServiceTest {
   @Mock private JwtService jwtService;
   @Mock private JwtProperties jwtProperties;
   @Mock private PasswordEncoder passwordEncoder;
-  @Mock private EmailService emailService;
+  @Mock private EmailQueuePort emailQueuePort;
 
   @InjectMocks private AuthService authService;
 
@@ -85,13 +86,13 @@ class AuthServiceTest {
        * Verify email was sent — @Async so we verify the call,
        * not the result. The async execution is not our concern here.
        */
-      verify(emailService)
-          .sendVerificationEmail(
-              eq(savedUser.getEmail()),
-              eq(savedUser.getId()),
-              eq(savedUser.getName()),
-              anyString() // raw token — random UUID, can't predict exact value
-              );
+      verify(emailQueuePort)
+          .enqueue(
+              argThat(
+                  job ->
+                      job.to().equals(savedUser.getEmail())
+                          && job.name().equals(savedUser.getName())
+                          && job.type() == EmailJobType.VERIFICATION));
     }
 
     @Test
@@ -109,7 +110,7 @@ class AuthServiceTest {
       // Fail fast — CIN check should never run
       verify(userRepository, never()).existsByCin(any());
       verify(userRepository, never()).save(any());
-      verify(emailService, never()).sendVerificationEmail(any(), any(), any(), any());
+      verify(emailQueuePort, never()).enqueue(any());
     }
 
     @Test
@@ -126,7 +127,7 @@ class AuthServiceTest {
           .hasMessageContaining(request.cin());
 
       verify(userRepository, never()).save(any());
-      verify(emailService, never()).sendVerificationEmail(any(), any(), any(), any());
+      verify(emailQueuePort, never()).enqueue(any());
     }
 
     @Test
@@ -141,7 +142,13 @@ class AuthServiceTest {
 
       // Capture the User entity passed to save()
       ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-      when(userRepository.save(userCaptor.capture())).thenAnswer(inv -> inv.getArgument(0));
+      when(userRepository.save(userCaptor.capture()))
+          .thenAnswer(
+              inv -> {
+                User captured = inv.getArgument(0);
+                if (captured.getId() == null) captured.setId(LOCAL_USER_ID);
+                return captured;
+              });
 
       // Act
       authService.register(request);
