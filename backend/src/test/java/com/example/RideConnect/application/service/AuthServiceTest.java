@@ -17,7 +17,6 @@ import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.RefreshToken;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.infrastructure.email.EmailJobType;
-import com.example.RideConnect.infrastructure.email.EmailService;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
@@ -87,11 +86,14 @@ class AuthServiceTest {
        * Verify email was sent — @Async so we verify the call,
        * not the result. The async execution is not our concern here.
        */
-      verify(emailQueuePort).enqueue(argThat(job ->
-              job.to().equals(savedUser.getEmail()) &&
-                      job.name().equals(savedUser.getName()) &&
-                      job.type() == EmailJobType.VERIFICATION
-      ));    }
+      verify(emailQueuePort)
+          .enqueue(
+              argThat(
+                  job ->
+                      job.to().equals(savedUser.getEmail())
+                          && job.name().equals(savedUser.getName())
+                          && job.type() == EmailJobType.VERIFICATION));
+    }
 
     @Test
     @DisplayName("should throw BadRequestException when email already registered")
@@ -140,11 +142,13 @@ class AuthServiceTest {
 
       // Capture the User entity passed to save()
       ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-      when(userRepository.save(userCaptor.capture())).thenAnswer(inv -> {
-        User captured = inv.getArgument(0);
-        if (captured.getId() == null) captured.setId(LOCAL_USER_ID);
-        return captured;
-      });
+      when(userRepository.save(userCaptor.capture()))
+          .thenAnswer(
+              inv -> {
+                User captured = inv.getArgument(0);
+                if (captured.getId() == null) captured.setId(LOCAL_USER_ID);
+                return captured;
+              });
 
       // Act
       authService.register(request);

@@ -3,14 +3,14 @@ package com.example.RideConnect.infrastructure.queue;
 import com.example.RideConnect.application.port.EmailQueuePort;
 import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.infrastructure.email.EmailJob;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Service

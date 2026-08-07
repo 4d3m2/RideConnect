@@ -11,12 +11,12 @@ import com.example.RideConnect.application.dto.request.ChangePasswordRequestDto;
 import com.example.RideConnect.application.dto.request.ResetPasswordRequestDto;
 import com.example.RideConnect.application.dto.response.MessageResponseDto;
 import com.example.RideConnect.application.port.EmailQueuePort;
-import com.example.RideConnect.infrastructure.email.EmailJobType;
 import com.example.RideConnect.application.port.PasswordResetTokenRepository;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.PasswordResetToken;
 import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
@@ -145,11 +145,13 @@ class AuthServiceSecurityTest {
       assertThat(result.message()).contains("If an account");
 
       verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-      verify(emailQueuePort).enqueue(argThat(job ->
-              job.to().equals(user.getEmail()) &&
-                      job.name().equals(user.getName()) &&
-                      job.type() == EmailJobType.PASSWORD_RESET
-      ));
+      verify(emailQueuePort)
+          .enqueue(
+              argThat(
+                  job ->
+                      job.to().equals(user.getEmail())
+                          && job.name().equals(user.getName())
+                          && job.type() == EmailJobType.PASSWORD_RESET));
     }
 
     @Test
@@ -191,7 +193,8 @@ class AuthServiceSecurityTest {
       // Assert — same response, silently dropped
       assertThat(result.message()).contains("If an account");
       verify(emailQueuePort, never()).enqueue(any());
-      verify(passwordResetTokenRepository, never()).save(any());    }
+      verify(passwordResetTokenRepository, never()).save(any());
+    }
 
     @Test
     @DisplayName("should silently skip when rate limit exceeded")
