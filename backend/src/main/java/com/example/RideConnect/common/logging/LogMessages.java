@@ -1,6 +1,9 @@
 package com.example.RideConnect.common.logging;
 
 import com.example.RideConnect.domain.enums.Role;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
+import tools.jackson.core.JacksonException;
+
 import java.util.Set;
 import java.util.UUID;
 
@@ -561,5 +564,25 @@ public final class LogMessages {
           + "/"
           + max;
     }
+
+    public static String EMAIL_SERIALIZE_FAIL(EmailJobType type, String email) {
+      return "EMAIL_QUEUE_SERIALIZE_FAILED type=" + type + " email=" + email;
+    }
+
+    public static String EMAIL_QUEUE_UNAVAILABLE(EmailJobType type, String email, String error) {
+      return "EMAIL_QUEUE_UNAVAILABLE type=" + type + " email=" + email + " error=" +error;
+    }
+
+    public static String EMAIL_POLL_UNAVAILABLE(String error) {
+      return "EMAIL_QUEUE_POOL_UNAVAILABLE error= " + error;
+    }
+
+    public static String EMAIL_QUEUE_DESERIALIZE_FAILED(JacksonException ex) {
+      return "EMAIL_QUEUE_DESERIALIZE_FAILED error= " + ex;
+    }
+    public static String EMAIL_DEAD_LETTER_FAILED(EmailJobType type, String email, Exception ex) {
+      return "EMAIL_DEAD_LETTER_FAILED type=" + type + " email=" + email + ex ;
+    }
+
   }
 }

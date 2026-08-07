@@ -29,14 +29,10 @@ public class RedisEmailQueue implements EmailQueuePort {
       log.info(LogMessages.QUEUE.ENQUEUED(job.type().name(), job.to()));
 
     } catch (JacksonException ex) {
-      log.error("EMAIL_QUEUE_SERIALIZE_FAILED type={} email={}", job.type(), job.to(), ex);
+      log.error(LogMessages.QUEUE.EMAIL_SERIALIZE_FAIL(job.type(), job.to()));
 
     } catch (RedisConnectionFailureException ex) {
-      log.error(
-          "EMAIL_QUEUE_UNAVAILABLE type={} email={} error={}",
-          job.type(),
-          job.to(),
-          ex.getMessage());
+      log.error(LogMessages.QUEUE.EMAIL_QUEUE_UNAVAILABLE(job.type(), job.to(), ex.getMessage()));
     }
   }
 
@@ -50,11 +46,11 @@ public class RedisEmailQueue implements EmailQueuePort {
       return Optional.of(objectMapper.readValue(json, EmailJob.class));
 
     } catch (RedisConnectionFailureException ex) {
-      log.warn("EMAIL_QUEUE_POLL_UNAVAILABLE error={}", ex.getMessage());
+      log.warn(LogMessages.QUEUE.EMAIL_POLL_UNAVAILABLE(ex.getMessage()));
       return Optional.empty();
 
     } catch (JacksonException ex) {
-      log.error("EMAIL_QUEUE_DESERIALIZE_FAILED", ex);
+      log.error(LogMessages.QUEUE.EMAIL_QUEUE_DESERIALIZE_FAILED(ex));
       return Optional.empty();
     }
   }
@@ -67,7 +63,7 @@ public class RedisEmailQueue implements EmailQueuePort {
       log.error(LogMessages.QUEUE.DEAD_LETTERED(job.type().name(), job.to(), job.retryCount()));
 
     } catch (Exception ex) {
-      log.error("EMAIL_DEAD_LETTER_FAILED type={} email={}", job.type(), job.to(), ex);
+      log.error(LogMessages.QUEUE.EMAIL_DEAD_LETTER_FAILED(job.type(), job.to(), ex));
     }
   }
 
