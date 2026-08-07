@@ -92,6 +92,11 @@ app:
     access-token-ttl: 900000               # 15 minutes in ms
     refresh-token-ttl: 604800000           # 7 days in ms
 
+  cleanup:
+    retention-days: 30
+    refresh-token-cron: "0 0 3 * * *"
+    password-reset-token-cron: "0 30 3 * * *"
+
   email:
     from: ${MAIL_USERNAME}
     from-name: ${MAIL_FROM_NAME}

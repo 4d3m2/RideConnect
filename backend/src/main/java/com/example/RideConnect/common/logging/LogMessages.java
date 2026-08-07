@@ -376,6 +376,49 @@ public final class LogMessages {
     }
   }
 
+  public static final class CLEANUP {
+
+    private CLEANUP() {}
+
+    public static String JOB_START(String jobName) {
+      return "CLEANUP_JOB_START job=" + jobName;
+    }
+
+    public static String MANUAL_START() {
+      return "CLEANUP_MANUAL_TRIGGER_START";
+    }
+
+    public static String MANUAL_SUCCESS(int refreshDeleted, int resetDeleted, long durationMs) {
+      return "CLEANUP_MANUAL_TRIGGER_SUCCESS refreshDeleted="
+          + refreshDeleted
+          + " resetTokensDeleted="
+          + resetDeleted
+          + " durationMs="
+          + durationMs;
+    }
+
+    public static String JOB_SUCCESS(String jobName, int deleted, long durationMs) {
+      return "CLEANUP_JOB_SUCCESS job="
+          + jobName
+          + " deleted="
+          + deleted
+          + " durationMs="
+          + durationMs;
+    }
+
+    public static String JOB_SKIPPED(String jobName, String reason) {
+      return "CLEANUP_JOB_SKIPPED job=" + jobName + " reason=" + reason;
+    }
+
+    public static String JOB_FAILED(String jobName, long duration, String error) {
+      return "CLEANUP_JOB_FAILED job=" + jobName + " duration(ms)=" + duration + " error=" + error;
+    }
+
+    public static String NOTHING_TO_DELETE(String jobName) {
+      return "CLEANUP_NOTHING_TO_DELETE job=" + jobName;
+    }
+  }
+
   public static final class EMAIL {
 
     private EMAIL() {}
