@@ -22,6 +22,8 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 **2026-12-22.** [C1–C4 verified](phase-2.md) on [PR #8](https://github.com/4d3m2/RideConnect/pull/8). C5 enabled squash-only PR merges, PR-title defaults and automatic merged-branch cleanup. The remaining enforcement has a recorded plan exception. Private branch protection and rulesets returned 403. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement) until enforcement is available.
 
+**C3 follow-up.** The post-merge push failed on an immediate Redis eviction assertion. [PR #9](https://github.com/4d3m2/RideConnect/pull/9) verifies eventual writes and eviction with a five-second bound. Confirm a green main push after integration. Brief stale reads remain possible with the current asynchronous cache writer.
+
 **Follow-up.** Triage inherited OSV advisories in a dedicated dependency update. CI reports existing findings and blocks new manifest/package/advisory combinations.
 
 - [x] **C1 · P0** Make tests self-contained. Move private runtime settings outside packaged resources. Supply safe, tracked test defaults. Correct profile keys and explicitly disable outbound jobs for tests. A clean checkout passes without a private file, SMTP or developer services. Production startup rejects missing required secrets. Inspect the packaged artifact.
