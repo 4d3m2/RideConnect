@@ -1,0 +1,66 @@
+# Engineering backlog
+
+Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-0.md) for evidence. The maintainer wants one phase per chat. Complete the phase's acceptance criteria or leave an explicit checkpoint to resume it. Work items can span multiple PRs. Preserve the IDs when splitting work.
+
+**Priority.** P0 blocks its delivery milestone or a safe release. P1 is required engineering work. P2 is a product candidate. Within a phase, follow dependencies first. Each phase starts after the prior phase's exit criteria unless the maintainer changes the order. A checked item records verified work. PR and deployment state are tracked separately.
+
+## Phase 0 · Assessment
+
+- [x] **B0** Compare both refs, reproduce the baseline, identify risks, define the workflow, record decisions and create a handoff. [Evidence](phase-0.md) · [Delivery ADR](adr/0001-delivery.md) · [Architecture ADR](adr/0002-architecture.md)
+
+## Phase 1 local workflow and repository conventions
+
+- [ ] **G1 · P1** Establish a repeatable root install. Check Java 21, Node 22, npm, root and frontend lockfiles, Husky activation and available scripts. Document clean installation and the effects of each hook. Keep frontend and root dependencies distinct.
+- [ ] **G2 · P1 · after G1** Implement Commitlint, Husky and lint-staged to match [the contribution rules](../../CONTRIBUTING.md). Validate commit subjects, run fast checks on staged files, and use a pre-push hook for relevant heavier checks. Provide a safe path for backend checks without developer secrets, coordinated with C1. Until C1, explicitly document which checks can run. Keep CI authoritative.
+- [ ] **G3 · P1 · after G1** Add issue and PR templates with acceptance examples, risks, tests, migration and rollback notes. Document naming, squash titles, solo review and how to reproduce failures. Define the same validation commands for local and future CI use.
+
+**Exit.** In a disposable Git fixture or worktree, prove a valid commit succeeds, an invalid message fails, a lint failure stops a commit, partially staged and unrelated files remain intact, and docs-only work runs without credentials. Demonstrate a failing pre-push check without publishing. Record commands and changed files. Defer hosted settings to Phase 2.
+
+## Phase 2 · CI and main protection
+
+- [ ] **C1 · P0** Make tests self-contained. Move private runtime settings outside packaged resources. Supply safe, tracked test defaults. Correct profile keys and explicitly disable outbound jobs for tests. A clean checkout passes without a private file, SMTP or developer services. Production startup rejects missing required secrets. Inspect the packaged artifact.
+- [ ] **C2 · P0** Port the four focused TypeScript fixes from `master`. Test malformed OAuth callbacks, null profile data and password reset. `tsc --noEmit` and `npm run build` pass. Avoid dependencies on future trip routes.
+- [ ] **C3 · P1 · after C1** Introduce isolated PostgreSQL and Redis integration tests using Testcontainers. Test empty-schema Flyway migration, schema validation, cache hit and eviction. Provide local PostgreSQL, Redis and Mailpit Compose services with an example environment, health checks and isolated volumes. Avoid collisions with existing host ports.
+- [ ] **C4 · P0 · after C1–C3** Add GitHub Actions with least-privilege permissions, stable check names and locked installs. Validate new commits and PR title, Java formatting, build, unit and integration tests, frontend lint, formatting, types, tests and build. Publish coverage and scan dependencies and secrets. Prove a deliberately failing fixture fails each relevant check and a clean PR passes. Include docs-only PRs in required outcomes.
+- [ ] **C5 · P0 · after C4** Inspect actual remote capabilities and permissions. Apply authorized `main` rules for PRs, required checks, current base, resolved conversations, linear squash history, no direct or force pushes and no deletion. Configure merged branch cleanup. Keep mandatory independent approvals at zero while solo. Verify by reading settings and PR outcomes. Record any unavailable protection and remaining manual responsibility.
+
+**Exit.** Clean checkout and CI are green, enforcement is verified or exceptions are explicitly recorded for maintainer resolution. Never mark unavailable rules enforced.
+
+## Phase 3 · Account integrity and architecture
+
+- [ ] **A1 · P0** Restrict signup to approved roles. Separate admin creation and updates from self-service. Define public, owner and admin fields. Verify permissions and response shape through HTTP and cache-hit tests for each audience.
+- [ ] **A2 · P0 · after A1** Prove session rotation and revocation against committed PostgreSQL state, including simultaneous refresh and password changes. Unify token issuance. Document and test CSRF, cookie, origin, trusted proxy and Redis outage policies.
+- [ ] **A3 · P1** Decide delivery guarantees in an ADR. Verify no mail after rollback, recovery from backend and worker interruption, retry limits, dead lettering and replay with synthetic mail. Minimize retention of job data.
+- [ ] **A4 · P1** Introduce enforceable module boundaries, typed errors, versioned API contracts, migration conventions and architecture tests. Migrate one capability as an example. Record remaining exceptions.
+- [ ] **A5 · P1 · after A1–A2** Align provider UI, session refresh and profile contracts. Remove unused dependencies after verification. Establish component tests and a Playwright sign-in journey. Include failure and accessibility states.
+
+**Exit.** No known unresolved account release blockers. The account example, browser checks and failure tests provide a template for ride features.
+
+## Phase 4 · Recover the ride features
+
+- [ ] **R1 · P0** Resolve the [product decisions](phase-0.md#decisions-still-needed). Write a transition table, permission matrix and acceptance examples. Decide exact money, time, vehicle capacity, cancellation and rebooking semantics.
+- [ ] **R2 · P1 · after R1** Port profile and trip behavior in separate PRs. Add forward migrations, owner-only edits, lifecycle rules, capacity constraints, public driver summaries and versioned APIs. Prove existing V1 data survives upgrade.
+- [ ] **R3 · P0 · after R2** Implement scoped booking requests, decisions and cancellations with DTOs, legal transitions and database constraints. Test ownership, duplicates, self-booking, conflicting schedules, quantities and terminal states.
+- [ ] **R4 · P0 · with R3** Make seat updates atomic before exposing confirmation. In repeatable PostgreSQL tests, 20 competing one-seat approvals for one remaining seat yield exactly one confirmation. Repeated cancellation restores seats once. Race acceptance against cancellation. Verify all committed counts.
+- [ ] **R5 · P1 · after R2–R4** Port trip UI and booking journeys. Test two browser contexts, filtered pagination, confirmed cancellation, stale availability and denied access. Ensure list requests stay bounded as driver count grows.
+
+**Exit.** Demonstrate feature parity against the prototype and agreed improvements on the integrated branch. Document remaining differences. Preserve the historical prototype.
+
+## Phase 5 · Full Compose environment
+
+- [ ] **D1 · P1 · after C3 and R5** Build non-root multi-stage images. Configure proxy, private service networking, health checks, resource limits, secrets and graceful shutdown. Verify a documented fresh start, restart, persistence and teardown with disposable volumes.
+- [ ] **D2 · P1 · after D1** Run browser journeys through the proxy. Scan images, test migration failure and document backup, restore and rollback without deleting developer data.
+
+**Exit.** A new developer can launch a complete isolated stack and reproduce the checks from tracked examples.
+
+## Phase 6 · Production readiness
+
+- [ ] **O1 · P0** Review threat model, data minimization, retention, abuse controls and redaction. Establish metrics, tracing where useful, correlation IDs, actionable alerts and incident ownership. Simulate representative failures.
+- [ ] **O2 · P0 · after O1** Set measurable availability, latency, recovery and load targets. Run load, outage and restore drills. Record results against targets and close blockers.
+- [ ] **O3 · P0 · after O2** Promote immutable versioned artifacts into staging. Verify release notes, migration compatibility, smoke checks, rollback and explicit production authorization. Record the go/no-go decision.
+
+**Exit.** The maintainer has release evidence, a recovery runbook and no outstanding release blockers. Deployment is a separate action.
+
+## Phase 7 · Product iterations
+
+- [ ] **F1 · P2** Prioritize advanced search, ride history, reviews, notifications, moderation and driver verification using product evidence. Consider messaging and payments only after explicit scope decisions. Select one bounded feature per follow-up session, with the same PR and testing standards.
