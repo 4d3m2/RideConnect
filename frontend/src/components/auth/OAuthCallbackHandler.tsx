@@ -18,7 +18,11 @@ export function OAuthCallbackHandler() {
   const errorMessage = error ? resolveErrorMessage(error, detail) : null;
 
   useEffect(() => {
-    if (oauth2Result === 'success') {
+    if (
+      oauth2Result === 'success' &&
+      searchParams.getAll('oauth2').length === 1 &&
+      error === null
+    ) {
       router.replace('/dashboard');
       return;
     }
@@ -26,7 +30,7 @@ export function OAuthCallbackHandler() {
     if (!error) {
       router.replace('/login');
     }
-  }, [oauth2Result, error, router]);
+  }, [oauth2Result, error, router, searchParams]);
 
   // ── Error state ────────────────────────────────────────────────
   if (errorMessage) {
@@ -50,4 +54,19 @@ export function OAuthCallbackHandler() {
       <p className="text-sm text-muted-foreground">Completing sign in…</p>
     </div>
   );
+}
+
+function resolveErrorMessage(error: string, detail: string | null): string {
+  if (detail?.trim()) {
+    return detail;
+  }
+
+  switch (error) {
+    case 'access_denied':
+      return 'Sign in was denied by the OAuth provider.';
+    case 'invalid_scope':
+      return 'The requested permissions are invalid.';
+    default:
+      return 'Authentication failed. Please try again.';
+  }
 }

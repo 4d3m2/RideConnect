@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import {
   Card,
   CardContent,
@@ -10,20 +11,20 @@ import {
 import { useSearchParams } from 'next/navigation';
 import { EmailVerification } from '@/components/auth/EmailVerification';
 
-export default function ForgotPasswordPage() {
+function VerifyEmailContent() {
   const params = useSearchParams();
-
   const token = params.get('token');
 
   if (!token) {
-    return <div>Invalid reset token </div>;
+    return <div>Invalid verification token</div>;
   }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold">
-            Verifing your email...
+            Verifying your email...
           </CardTitle>
           <CardDescription>Hold tight we are almost done</CardDescription>
         </CardHeader>
@@ -33,5 +34,19 @@ export default function ForgotPasswordPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <span className="text-muted-foreground">Verifying email…</span>
+        </div>
+      }
+    >
+      <VerifyEmailContent />
+    </Suspense>
   );
 }

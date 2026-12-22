@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import Link from 'next/link';
 import {
   Card,
@@ -11,14 +12,14 @@ import {
 import { PasswordResetForm } from '@/components/auth/ResetPasswordForm';
 import { useSearchParams } from 'next/navigation';
 
-export default function ForgotPasswordPage() {
+function ResetPasswordContent() {
   const params = useSearchParams();
-
   const token = params.get('token');
 
   if (!token) {
-    return <div>Invalid reset token </div>;
+    return <div>Invalid reset token</div>;
   }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
@@ -41,5 +42,19 @@ export default function ForgotPasswordPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <span className="text-muted-foreground">Loading reset page…</span>
+        </div>
+      }
+    >
+      <ResetPasswordContent />
+    </Suspense>
   );
 }
