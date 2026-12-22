@@ -20,7 +20,7 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 ## Phase 2 · CI and main protection
 
-**2026-12-22.** [C1–C4 verified](phase-2.md) on [PR #8](https://github.com/4d3m2/RideConnect/pull/8). C5 has a recorded plan exception. Private branch protection and rulesets returned 403. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement) until enforcement is available.
+**2026-12-22.** [C1–C4 verified](phase-2.md) on [PR #8](https://github.com/4d3m2/RideConnect/pull/8). C5 enabled squash-only PR merges, PR-title defaults and automatic merged-branch cleanup. The remaining enforcement has a recorded plan exception. Private branch protection and rulesets returned 403. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement) until enforcement is available.
 
 **Follow-up.** Triage inherited OSV advisories in a dedicated dependency update. CI reports existing findings and blocks new manifest/package/advisory combinations.
 
@@ -28,7 +28,8 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 - [x] **C2 · P0** Port the four focused TypeScript fixes from `master`. Test malformed OAuth callbacks, null profile data and password reset. `tsc --noEmit` and `npm run build` pass. Avoid dependencies on future trip routes.
 - [x] **C3 · P1 · after C1** Introduce isolated PostgreSQL and Redis integration tests using Testcontainers. Test empty-schema Flyway migration, schema validation, cache hit and eviction. Provide local PostgreSQL, Redis and Mailpit Compose services with an example environment, health checks and isolated volumes. Avoid collisions with existing host ports.
 - [x] **C4 · P0 · after C1–C3** Add GitHub Actions with least-privilege permissions, stable check names and locked installs. Validate new commits and PR title, Java formatting, build, unit and integration tests, frontend lint, formatting, types, tests and build. Publish coverage and scan dependencies and secrets. Prove a deliberately failing fixture fails each relevant check and a clean PR passes. Include docs-only PRs in required outcomes.
-- [ ] **C5 · P0 · after C4** Inspect actual remote capabilities and permissions. Apply authorized `main` rules for PRs, required checks, current base, resolved conversations, linear squash history, no direct or force pushes and no deletion. Configure merged branch cleanup. Keep mandatory independent approvals at zero while solo. Verify by reading settings and PR outcomes. Record any unavailable protection and remaining manual responsibility.
+- [x] **C5 · P0 · after C4** Inspect actual remote capabilities and permissions. Configure authorized squash settings and merged branch cleanup. Verify by reading settings and PR outcomes. Record unavailable protections and manual responsibilities.
+- [ ] **C5 · plan exception** When available and authorized, enforce `main` rules for PRs, required checks, current base, resolved conversations, linear squash history, no direct or force pushes and no deletion. Keep mandatory independent approvals at zero while solo. Verify rules and PR outcomes again.
 
 **Exit.** Clean checkout and CI are green, enforcement is verified or exceptions are explicitly recorded for maintainer resolution. Never mark unavailable rules enforced.
 
