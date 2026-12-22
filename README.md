@@ -64,7 +64,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 
 ### Root
 
-* Husky prepare script configured in `package.json`
+* Run `npm ci` at the root to activate Husky, Commitlint and staged checks. See [installation and hooks](LOCAL_DEVELOPMENT.md#install-and-verify-the-hooks).
 
 ---
 
@@ -74,7 +74,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 backend/          # Spring Boot backend service
 frontend/         # Next.js frontend app
 README.md         # Root project overview and setup
-package.json      # Root npm config (husky prepare)
+package.json      # Repository hooks and validation commands
 ```
 
 ### Backend structure

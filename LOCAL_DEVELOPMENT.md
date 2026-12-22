@@ -5,7 +5,44 @@ Verified on 22 December 2026 with Java 21, the Maven wrapper, Node 22 and npm. T
 | Branch | What you can run | Current limitation |
 | --- | --- | --- |
 | `master` at `a8d2773` | Auth, profiles, trip creation and browsing, booking requests, driver decisions and passenger cancellation | The local PostgreSQL database lacks `trips` and `booking`. Use H2 for a disposable demo. |
-| `main` at `27a78f6` | Auth and accounts with PostgreSQL, Flyway, Redis caching, rate limits, an email queue and token cleanup | No trip or booking code. Four frontend TypeScript errors block the production build. |
+| `main` at `9cb526a` | Auth and accounts with PostgreSQL, Flyway, Redis caching, rate limits, an email queue and token cleanup | No trip or booking code. Four frontend TypeScript errors block the production build. |
+
+## Install and verify the hooks
+
+On the Phase 1 branch or a branch containing its changes, use Git, a POSIX shell, Node 22.22.1 or newer in the 22.x line and npm. The tested versions were Node 22.24.0 and npm 12.2.3. Use JDK 21 for backend work. From a fresh checkout at the root run the following.
+
+```sh
+node --version
+npm --version
+npm ci
+git config --get core.hooksPath
+npm run
+npm --prefix frontend ci
+npm --prefix frontend run
+java -version
+(cd backend && ./mvnw --version)
+```
+
+The two installs replace their own `node_modules` directories from separate lockfiles. The root installs development tools and runs `prepare` to configure Husky. Expect `.husky/_`. If hooks are missing, check that lifecycle scripts and dev dependencies are enabled, unset `HUSKY=0` and run `npm run prepare`. The frontend owns ESLint, Prettier and application dependencies. For Markdown alone, stop after the root setup. No private properties, environment files or services are needed for these checks.
+
+- **pre-commit** runs `npm run check:staged`. Git checks the staged diff for whitespace errors and conflict markers. lint-staged hides unstaged hunks of partially staged files, checks staged frontend JavaScript and TypeScript with ESLint and checks staged `frontend/src/**/*.tsx` with Prettier. It restores hidden edits. Neither task requests fixes. Review `git diff --cached` after staging corrections.
+- **commit-msg** runs `npm run check:message -- --edit "$1"` on Git's message file using the [contribution rules](CONTRIBUTING.md#preparing-a-change). A failure leaves changes staged. Correct the message and retry.
+- **pre-push** checks each affected project once for outgoing branch updates. It compares the local and remote tips. For new branches it uses the merge base with `origin/main`, then local `main`, then the empty tree. Tags, branch deletions and Markdown are skipped. Fetch missing remote commits if Git cannot compare tips. Checks read the current working tree, so push the checked-out branch from a clean tree. CI must independently check the submitted revision.
+
+## Shared validation commands
+
+Run these from the root. Future CI can use the same full checks after both installs, with `HUSKY=0 npm ci` at the root to skip hook registration. Pass the PR title as data via a quoted environment variable.
+
+| Command | Coverage |
+| --- | --- |
+| `printf '%s\n' "$PR_TITLE" \| npm run check:message` | One commit header or proposed squash title |
+| `npm run check:frontend` | Pre-push ESLint and TSX formatting for frontend changes |
+| `npm run check:backend` | Pre-push Maven Spotless check for backend changes, without starting Spring |
+| `npm run test:hooks` | Temporary local Git repository, synthetic commits and simulated push input, no remote |
+
+To reproduce a staged failure, inspect `git diff --cached` and rerun `npm run check:staged` locally. For a push failure, rerun the named project command above. Fix the affected files and stage only intended hunks. If a hook is interrupted, inspect `git status` and `git stash list` for a lint-staged backup before modifying the index.
+
+Until C1, the backend context test requires ignored settings. Only Spotless is a shared backend gate. Until C2, four strict TypeScript errors block the production build on the integration base. Keep the manual commands below for investigation. Do not copy workstation secrets into CI.
 
 ## Preview trips on master
 
@@ -73,14 +110,13 @@ Expect `127.0.0.1:6379` and `PONG`. No volume deletion or database reset is need
 
 | Working directory | Command | Purpose |
 | --- | --- | --- |
-| Root | `npm ci` | Install Husky hooks on a fresh clone. The pre-commit hook runs backend checks and rewrites frontend files. |
 | `backend` | `./mvnw spotless:check` | Check Java formatting |
 | `backend` | `./mvnw spotless:apply` | Rewrite Java formatting |
 | `backend` on `master` | `./mvnw test -Dredirect_uri=http://localhost:3000/oauth2/callback` | Run tests with the local redirect override |
 | `backend` on `main` | `./mvnw test -Dapp.email-queue.worker.enabled=false` | Run tests with the email worker off |
 | `frontend` | `npm run lint` | Check ESLint rules |
 | `frontend` | `npx tsc --noEmit` | Check TypeScript |
-| `frontend` | `npx prettier --check "src/**/*.tsx"` | Check TSX formatting |
+| `frontend` | `npm run format:check` | Check TSX formatting on branches with Phase 1 |
 | `frontend` | `npm run format` and `npm run lint:fix` | Rewrite formatting and apply lint fixes |
 | `frontend` | `npm run build` then `npm start` | Build and serve the production UI |
 

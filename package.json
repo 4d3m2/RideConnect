@@ -1,8 +1,21 @@
 {
-  "devDependencies": {
-    "husky": "^9.1.7"
+  "name": "rideconnect",
+  "private": true,
+  "engines": {
+    "node": ">=22.22.1 <23"
   },
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "check:message": "commitlint",
+    "check:staged": "git diff --cached --check && lint-staged",
+    "check:frontend": "npm --prefix frontend run lint && npm --prefix frontend run format:check",
+    "check:backend": "cd backend && ./mvnw spotless:check",
+    "test:hooks": "sh scripts/test-hooks.sh"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "20.5.3",
+    "@commitlint/config-conventional": "20.5.3",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.1"
   }
 }
