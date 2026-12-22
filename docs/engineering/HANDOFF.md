@@ -4,14 +4,14 @@
 
 ## Starting state
 
-- Local `chore/phase-1-workflow` has uncommitted Phase 1 changes on `docs/phase-0-audit` at `ce1b7b4`. Local and remote `main` were at `27a78f6`. No publication, PR creation, merge or hosted settings changes this session. Hosted PR status could not be verified.
+- Phase 0 [PR #6](https://github.com/4d3m2/RideConnect/pull/6) was squash merged at `9cb526a`. Local and remote `main` matched. The Phase 1 workflow commit on `chore/phase-1-workflow` was rebased onto that base as `7a6ffb6`. At this checkpoint the Phase 1 push, PR and squash merge are pending with the maintainer.
 - Preserve local `master` at `a8d2773`. The remote did not advertise that branch even though the cached tracking ref exists. Confirm backup before any cleanup.
 - Clean installs, `npm run test:hooks`, `npm run check:backend` and `npm run check:frontend` passed in isolation. [Setup and hook limits](../../LOCAL_DEVELOPMENT.md#install-and-verify-the-hooks). Full backend tests still require C1 and four strict type errors remain for C2. No CI or protection was enabled.
 
 ## Next action
 
-Recheck `git status --short --branch`, `git log -3 --oneline`, `git branch -vv` and PR state. Preserve the local delta before switching. Follow [ADR 0001](adr/0001-delivery.md) for separate Phase 0 and Phase 1 PRs in order. Base Phase 2 on updated `main` once integrated. Start C1 by reproducing the missing properties failure in a clean export. Keep private settings, live services and delivery out of tests.
+Recheck `git status --short --branch`, `git log -3 --oneline`, `git branch -vv` and PR state. Confirm the Phase 1 squash on updated `main` by inspecting the merged changes. The squash will have a new commit ID. Follow [ADR 0001](adr/0001-delivery.md) and branch from that base. Start C1 by reproducing the missing properties failure in a clean export. Keep private settings, live services and real delivery out of tests.
 
 **Prompt for the next chat**
 
-> Start RideConnect Phase 2 only. Read AGENTS.md and docs/engineering/HANDOFF.md, verify Git and PR state, and preserve the Phase 0 and Phase 1 work and master prototype. Begin with C1 from the roadmap. Use isolated checks and obtain authorization before publishing, merging or changing hosted settings.
+> Start RideConnect Phase 2 only. Read AGENTS.md and docs/engineering/HANDOFF.md. Verify Git and PR state, confirm the Phase 1 squash on current main, and preserve the master prototype. Follow the Phase 2 roadmap in order, starting with C1. Use isolated tests without private settings or real delivery. Ask before publishing, merging or changing hosted settings. Update the handoff with verified results and any remaining work.

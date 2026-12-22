@@ -5,7 +5,7 @@ Verified on 22 December 2026 with Java 21, the Maven wrapper, Node 22 and npm. T
 | Branch | What you can run | Current limitation |
 | --- | --- | --- |
 | `master` at `a8d2773` | Auth, profiles, trip creation and browsing, booking requests, driver decisions and passenger cancellation | The local PostgreSQL database lacks `trips` and `booking`. Use H2 for a disposable demo. |
-| `main` at `27a78f6` | Auth and accounts with PostgreSQL, Flyway, Redis caching, rate limits, an email queue and token cleanup | No trip or booking code. Four frontend TypeScript errors block the production build. |
+| `main` at `9cb526a` | Auth and accounts with PostgreSQL, Flyway, Redis caching, rate limits, an email queue and token cleanup | No trip or booking code. Four frontend TypeScript errors block the production build. |
 
 ## Install and verify the hooks
 
