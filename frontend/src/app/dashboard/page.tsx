@@ -61,7 +61,7 @@ function DashboardContent() {
   const isAdmin = isProfileComplete && user?.roles?.includes('ROLE_ADMIN');
 
   // Format date
-  const formatDate = (dateString?: string) => {
+  const formatDate = (dateString?: string | null) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -114,7 +114,7 @@ function DashboardContent() {
         <Card>
           <CardHeader className="flex flex-row items-center gap-4">
             <Avatar className="h-16 w-16">
-              <AvatarImage src={user?.photo} alt={fullName} />
+              <AvatarImage src={user?.photo ?? undefined} alt={fullName} />
               <AvatarFallback>{getInitials()}</AvatarFallback>
             </Avatar>
             <div>

@@ -119,7 +119,7 @@ export interface AuthContextType {
   error:           string | null;
   login:           (email: string, password: string) => Promise<void>;
   register:        (data: RegisterRequest) => Promise<MessageResponse>;
-  requestReset:    (email: string) => Promise<void>;
+  requestReset:    (email: string) => Promise<MessageResponse>;
   resetPassword:   (data: ResetPasswordRequest) => Promise<MessageResponse>;
   logout:          () => Promise<void>;
   refreshSession:  () => Promise<void>;

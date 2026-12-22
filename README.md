@@ -103,18 +103,7 @@ frontend/src/app/globals.css # global styles
 
 ## Local Setup
 
-These commands assume local configuration and services are already available. See the [local guide](LOCAL_DEVELOPMENT.md) before starting, especially if you want to disable outgoing mail.
-
-### Backend
-
-Start the API from the repository root.
-
-```bash
-cd backend
-./mvnw spring-boot:run
-```
-
-The backend listens on `http://localhost:8080` by default.
+Use [the local guide](LOCAL_DEVELOPMENT.md#isolated-development-services) to start PostgreSQL, Redis and Mailpit on loopback and run the API with delivery disabled. For isolated backend tests, run `(cd backend && ./mvnw clean test)` without services or private settings. Use `verify` instead of `test` for the Docker-backed integration suite.
 
 ### Frontend
 
@@ -132,29 +121,7 @@ The frontend listens on `http://localhost:3000` by default.
 
 ## Environment Configuration
 
-The backend currently requires `backend/src/main/resources/secrets.properties`, even for the test profile. This private file is ignored by Git and absent from a fresh checkout. Self-contained tests and example configuration are tracked under C1 in the [backlog](docs/engineering/ROADMAP.md).
-
-### Important backend variables
-
-* `spring_datasource_url`
-* `spring_datasource_username`
-* `spring_datasource_password`
-* `spring_jpa_hibernate_ddl_auto`
-* `spring_jpa_show_sql`
-* `REDIS_HOST`
-* `REDIS_PORT`
-* `REDIS_PASSWORD`
-* `MAIL_HOST`
-* `MAIL_PORT`
-* `MAIL_USERNAME`
-* `MAIL_PASSWORD`
-* `MAIL_FROM_NAME`
-* `JWT_ACCESS_SECRET`
-* `JWT_REFRESH_SECRET`
-* `GOOGLE_CLIENT_ID`
-* `GOOGLE_CLIENT_SECRET`
-* `FRONTEND_URL`
-* `REDIRECT_URI`
+Supply runtime settings through the environment or an explicit external Spring config location. See [the synthetic development example](.env.example) for names. Keep credentials outside the source tree. Production requires separate credentials and signing keys, authenticated mail and a secure cookie policy. Never deploy the example values.
 
 ### Frontend variables
 

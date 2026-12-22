@@ -1,15 +1,10 @@
 # RideConnect local guide
 
-Verified on 22 December 2026 with Java 21, the Maven wrapper, Node 22 and npm. This guide describes the original workstation and the snapshots below. Check your current branch and working tree before switching. Start at the repository root unless a section specifies another directory. Save this guide in your editor before switching to a branch that predates it.
-
-| Branch | What you can run | Current limitation |
-| --- | --- | --- |
-| `master` at `a8d2773` | Auth, profiles, trip creation and browsing, booking requests, driver decisions and passenger cancellation | The local PostgreSQL database lacks `trips` and `booking`. Use H2 for a disposable demo. |
-| `main` at `9cb526a` | Auth and accounts with PostgreSQL, Flyway, Redis caching, rate limits, an email queue and token cleanup | No trip or booking code. Four frontend TypeScript errors block the production build. |
+Use a clean checkout of the Phase 2 branch or a revision containing it. Start at the repository root unless otherwise specified. The preserved `master` prototype has separate setup requirements.
 
 ## Install and verify the hooks
 
-On the Phase 1 branch or a branch containing its changes, use Git, a POSIX shell, Node 22.22.1 or newer in the 22.x line and npm. The tested versions were Node 22.24.0 and npm 12.2.3. Use JDK 21 for backend work. From a fresh checkout at the root run the following.
+Use Git, a POSIX shell, Node 22.22.1 or newer in the 22.x line and npm. The tested versions were Node 22.24.0 and npm 12.2.3. Use JDK 21 for backend work. From a fresh checkout at the root run the following.
 
 ```sh
 node --version
@@ -31,7 +26,7 @@ The two installs replace their own `node_modules` directories from separate lock
 
 ## Shared validation commands
 
-Run these from the root. Future CI can use the same full checks after both installs, with `HUSKY=0 npm ci` at the root to skip hook registration. Pass the PR title as data via a quoted environment variable.
+Run these from the root. CI uses `npm ci --ignore-scripts --no-audit` for each lockfile. Pass the PR title as data via a quoted environment variable.
 
 | Command | Coverage |
 | --- | --- |
@@ -42,7 +37,48 @@ Run these from the root. Future CI can use the same full checks after both insta
 
 To reproduce a staged failure, inspect `git diff --cached` and rerun `npm run check:staged` locally. For a push failure, rerun the named project command above. Fix the affected files and stage only intended hunks. If a hook is interrupted, inspect `git status` and `git stash list` for a lint-staged backup before modifying the index.
 
-Until C1, the backend context test requires ignored settings. Only Spotless is a shared backend gate. Until C2, four strict TypeScript errors block the production build on the integration base. Keep the manual commands below for investigation. Do not copy workstation secrets into CI.
+Run the full checks with JDK 21, Node 22 and Docker running. The `test` phase alone needs no Docker. Testcontainers starts temporary PostgreSQL and Redis instances with random ports during `verify`. It fails when Docker is unavailable. Spring tests use synthetic settings on the test classpath, disable scheduled jobs and never contact SMTP. H2 is only for the fast suite.
+
+```sh
+(cd backend && ./mvnw -B -ntp clean spotless:check verify)
+bash scripts/ci/check-package.sh
+npm run check:frontend
+npm --prefix frontend run typecheck
+npm --prefix frontend run test:coverage
+NEXT_TELEMETRY_DISABLED=1 npm --prefix frontend run build
+```
+
+The [workflow](.github/workflows/ci.yml) runs on every PR targeting main, including docs and title edits, and on pushes to main. Conventions checks the incoming range and PR title. Backend and Frontend publish JaCoCo XML and LCOV for seven days. Scans checks workflow syntax and incoming commits for secrets. OSV compares the Maven POM and both npm lockfiles against the base, prints current package/advisory pairs and blocks new ones. Review inherited advisories separately. Reproduce on Linux x86-64 with full Git history and `jq` installed.
+
+```sh
+tools=$(mktemp -d)
+bash scripts/ci/install-scanners.sh "$tools"
+export PATH="$tools:$PATH"
+actionlint
+gitleaks git --redact --log-opts="origin/main..HEAD" .
+bash scripts/ci/check-dependencies.sh origin/main
+```
+
+## Isolated development services
+
+[Compose](compose.yaml) uses project-scoped volumes and loopback ports 15432 (PostgreSQL), 16379 (Redis), 11025 (SMTP) and 18025 ([Mailpit](http://127.0.0.1:18025)). Use a shell without runtime overrides. Change ports in a private copy of [.env.example](.env.example) if occupied. Keep the JDBC URL in sync with the database port. Use the same file for Compose and the API.
+
+```sh
+docker compose --env-file .env.example up -d --wait
+docker compose --env-file .env.example ps
+(
+  set -a
+  . ./.env.example
+  set +a
+  cd backend
+  ./mvnw clean spring-boot:run \
+    -Dspring-boot.run.arguments="--app.email-queue.worker.enabled=false --app.cleanup.refresh-token-cron=- --app.cleanup.password-reset-token-cron=-"
+)
+```
+
+Start the UI in a second terminal with `npm --prefix frontend run dev`. The example uses synthetic credentials, placeholder Google registration and a local mail sink. A signed-out `curl -i http://127.0.0.1:8080/api/v1/users` should return 401. After stopping the API, run `docker compose --env-file .env.example down` to retain the project volumes. Leave existing standalone containers and volumes alone.
+
+For other environments, supply variables directly or set `SPRING_CONFIG_ADDITIONAL_LOCATION=file:/absolute/path/to/runtime.properties` outside the checkout. Use uppercase datasource keys from the example. Hibernate validates after Flyway. The old classpath file is ignored and excluded from release builds. Clean before switching branches. Never deploy synthetic credentials, disable SMTP authentication outside local development or point tests at a persistent database.
 
 ## Preview trips on master
 
@@ -68,44 +104,6 @@ npm run dev
 
 Open [registration](http://localhost:3000/register). Use dummy details and open the verification link printed beside `EMAIL_VERIFICATION_STUB` in terminal 1. Register a driver and a passenger in separate browser profiles. Create a trip at [/trips/create](http://localhost:3000/trips/create), request a seat from [/trips](http://localhost:3000/trips), then accept as the driver and cancel as the passenger. Stop both processes with Ctrl+C. H2 discards the demo data when the API stops.
 
-## Run main with the existing database
-
-Stop the dev servers before changing branches. Use `clean` after switching so old compiled classes and migrations cannot carry over. Skip `git switch main` if you are developing on a branch based on `main`. **The default worker can send real email.** For a local check without delivery, replace the last command with the worker-disabled command below.
-
-```sh
-git switch main
-docker start postgres redis
-docker exec postgres pg_isready
-docker exec redis redis-cli ping
-cd backend
-./mvnw clean spring-boot:run
-```
-
-Start Next.js in terminal 2 as above. The API uses `localhost:8080` and the UI uses `localhost:3000`. A signed-out `curl -i http://localhost:8080/api/v1/users` should return HTTP 401. Only Google OAuth is configured in the checked-in YAML.
-
-To run without processing mail or scheduled token cleanup, use this command in `backend`.
-
-```sh
-./mvnw clean spring-boot:run \
-  -Dspring-boot.run.arguments="--app.email-queue.worker.enabled=false --app.cleanup.refresh-token-cron=- --app.cleanup.password-reset-token-cron=-"
-```
-
-## Docker recovery
-
-Both applications run on the host. The standalone containers can stay on separate networks because Spring connects through published ports. There is no Compose file. PostgreSQL 16 uses `postgres_data` and database `rideconnect_db` on port 5432. Redis 7 uses `redisdata` on port 6379. The similarly named `redis_data` volume is detached.
-
-If the existing Redis container reports `network app-dev-network not found` again, recreate just the missing network. Its loopback default keeps the passwordless Redis port local.
-
-```sh
-docker network create --driver bridge \
-  --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 app-dev-network
-docker start redis
-docker port redis
-docker exec redis redis-cli ping
-```
-
-Expect `127.0.0.1:6379` and `PONG`. No volume deletion or database reset is needed.
-
 ## Checks and formatting
 
 | Working directory | Command | Purpose |
@@ -113,13 +111,11 @@ Expect `127.0.0.1:6379` and `PONG`. No volume deletion or database reset is need
 | `backend` | `./mvnw spotless:check` | Check Java formatting |
 | `backend` | `./mvnw spotless:apply` | Rewrite Java formatting |
 | `backend` on `master` | `./mvnw test -Dredirect_uri=http://localhost:3000/oauth2/callback` | Run tests with the local redirect override |
-| `backend` on `main` | `./mvnw test -Dapp.email-queue.worker.enabled=false` | Run tests with the email worker off |
+| `backend` on Phase 2 | `./mvnw clean test` | Run the isolated suite |
 | `frontend` | `npm run lint` | Check ESLint rules |
 | `frontend` | `npx tsc --noEmit` | Check TypeScript |
 | `frontend` | `npm run format:check` | Check TSX formatting on branches with Phase 1 |
 | `frontend` | `npm run format` and `npm run lint:fix` | Rewrite formatting and apply lint fixes |
 | `frontend` | `npm run build` then `npm start` | Build and serve the production UI |
-
-If Mockito cannot attach to the JVM in a restricted environment, append `-DargLine="-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.20.0/mockito-core-5.20.0.jar"` to the Maven test command. This path matches the dependency installed here.
 
 See the [current handoff](docs/engineering/HANDOFF.md) for the next task and the [audit](docs/engineering/phase-0.md) for baseline results.

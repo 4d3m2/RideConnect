@@ -1,6 +1,6 @@
 # ADR 0001 · Integrate through short-lived PRs into main
 
-**Accepted in Phase 0, 2026-12-22.** Automation is pending.
+**Accepted in Phase 0, 2026-12-22.** Phase 2 added [PR checks and a hosted protection exception](../phase-2.md#c5-and-manual-enforcement).
 
 The two branches contain independent work. `main` carries migrations, Redis and mail integration. `master` carries prototype rides and some UI fixes. A bulk merge would couple unrelated changes and restore older configuration.
 

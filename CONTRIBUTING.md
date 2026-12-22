@@ -1,6 +1,6 @@
 # Contributing to RideConnect
 
-Start with [current work](docs/engineering/HANDOFF.md), [installation and checks](LOCAL_DEVELOPMENT.md#install-and-verify-the-hooks) and the [prioritized backlog](docs/engineering/ROADMAP.md). Local hooks give feedback. Phase 2 will establish independent CI and hosted enforcement.
+Start with [current work](docs/engineering/HANDOFF.md), [installation and checks](LOCAL_DEVELOPMENT.md#install-and-verify-the-hooks) and the [prioritized backlog](docs/engineering/ROADMAP.md). Local hooks give feedback. The [CI workflow](.github/workflows/ci.yml) checks every PR to main. See the [handoff](docs/engineering/HANDOFF.md) for hosted enforcement.
 
 ## One change per PR
 
