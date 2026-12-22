@@ -34,6 +34,7 @@ jobs:
         with:
           node-version: '22.24.0'
       - run: npm ci --ignore-scripts --no-audit
+      - run: npm run test:dev
       - name: Check every incoming commit
         run: |
           git diff --check "$BASE_SHA...$HEAD_SHA"

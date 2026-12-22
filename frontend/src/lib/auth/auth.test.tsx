@@ -9,6 +9,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 import DashboardPage from '@/app/dashboard/page';
 import ResetPasswordPage from '@/app/(auth)/reset-password/page';
+import { OAuthButtons } from '@/components/auth/OAuthButtons';
 import { OAuthCallbackHandler } from '@/components/auth/OAuthCallbackHandler';
 import { authApi } from '@/lib/api/auth';
 import { AuthProvider } from './context';
@@ -37,6 +38,20 @@ vi.mock('@/lib/api/auth', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
+
+it('hides the provider section when Google is disabled locally', () => {
+  vi.stubEnv('NEXT_PUBLIC_GOOGLE_ENABLED', 'false');
+  const { container } = render(<OAuthButtons />);
+  expect(container.childElementCount).toBe(0);
+});
+
+it('offers only the configured Google provider', () => {
+  vi.stubEnv('NEXT_PUBLIC_GOOGLE_ENABLED', 'true');
+  render(<OAuthButtons />);
+  expect(screen.getByRole('button', { name: 'Google' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'GitHub' })).toBeNull();
 });
 
 it.each([

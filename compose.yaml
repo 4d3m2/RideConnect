@@ -7,8 +7,8 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
     environment:
       POSTGRES_DB: rideconnect
-      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME:?use .env.example}
-      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?use .env.example}
+      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME:?start with npm run dev}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?start with npm run dev}
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
     ports:
       - "127.0.0.1:${REDIS_PORT:-16379}:6379"
     environment:
-      REDISCLI_AUTH: ${REDIS_PASSWORD:?use .env.example}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?start with npm run dev}
     command: ["sh", "-c", 'exec redis-server --requirepass "$$REDISCLI_AUTH"']
     volumes:
       - redis:/data
@@ -35,7 +35,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27.4
     ports:
-      - "127.0.0.1:${MAIL_PORT:-11025}:1025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-11025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-18025}:8025"
     environment:
       MP_DATABASE: /data/mailpit.db
