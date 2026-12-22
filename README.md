@@ -21,7 +21,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 * Local user registration/login
 * Email verification flow
 * Password reset flow
-* Google OAuth2 configuration. The GitHub button has no corresponding provider registration in the checked-in configuration.
+* Google OAuth2 sign-in when configured. GitHub login is unavailable.
 * JWT access + refresh token handling
 * HTTP-only cookie session management
 * Redis integration and caching support
@@ -103,25 +103,23 @@ frontend/src/app/globals.css # global styles
 
 ## Local Setup
 
-Use [the local guide](LOCAL_DEVELOPMENT.md#isolated-development-services) to start PostgreSQL, Redis and Mailpit on loopback and run the API with delivery disabled. For isolated backend tests, run `(cd backend && ./mvnw clean test)` without services or private settings. Use `verify` instead of `test` for the Docker-backed integration suite.
+With JDK 21, Node 22.22.1 or newer in the 22.x line and Docker Compose v2, run these commands from the repository root on a POSIX host.
 
-### Frontend
-
-In a second terminal at the repository root, install dependencies and start the app.
-
-```bash
-cd frontend
+```sh
 npm ci
+npm --prefix frontend ci
 npm run dev
 ```
 
-The frontend listens on `http://localhost:3000` by default.
+Open [registration](http://localhost:3000/register) and follow the verification link in [Mailpit](http://127.0.0.1:18025). The [local guide](LOCAL_DEVELOPMENT.md#isolated-development-services) explains how to enable real SMTP and Google sign-in in the private root `.env` generated on first launch. Compose runs the three services. Maven and Next.js run on the host.
+
+For isolated tests, use `(cd backend && ./mvnw clean test)` without any services or private settings. Use `verify` for the Docker-backed integration suite.
 
 ---
 
 ## Environment Configuration
 
-Supply runtime settings through the environment or an explicit external Spring config location. See [the synthetic development example](.env.example) for names. Keep credentials outside the source tree. Production requires separate credentials and signing keys, authenticated mail and a secure cookie policy. Never deploy the example values.
+Supply runtime settings through the environment or an explicit external Spring config location. See [the Spring configuration](backend/src/main/resources/application.yml) for required names. Keep credentials out of Git. Production requires separate credentials and signing keys, authenticated mail and a secure cookie policy. Never deploy the example values.
 
 ### Frontend variables
 
@@ -133,7 +131,7 @@ Supply runtime settings through the environment or an explicit external Spring c
 
 ### Backend
 
-* `./mvnw spring-boot:run`
+* `npm run dev:backend` from the repository root for local development
 * `./mvnw test`
 
 ### Frontend

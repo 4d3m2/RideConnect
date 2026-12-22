@@ -59,21 +59,9 @@ spring:
           starttls:
             enable: true
             required: true
-        # Timeouts prevent a slow SMTP server from hanging a thread
-        connection-timeout: 5000   # 5 seconds to establish connection
-        timeout: 5000   # 5 seconds for read operations
-        write-timeout: 5000   # 5 seconds for write operations
-
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
-            scope:
-              - email
-              - profile
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
 
 logging:
   level:
@@ -118,3 +106,19 @@ app:
       enabled: true
 server:
   port: 8080
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!local-no-google"
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - email
+              - profile

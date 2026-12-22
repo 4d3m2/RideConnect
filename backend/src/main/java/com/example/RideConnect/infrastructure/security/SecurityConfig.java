@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -49,7 +50,8 @@ public class SecurityConfig {
   // ═══════════════════════════════════════════════════════════════
 
   @Bean
-  public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment)
+      throws Exception {
     http.csrf(AbstractHttpConfigurer::disable)
         .cors(cors -> {})
         .sessionManagement(
@@ -71,50 +73,23 @@ public class SecurityConfig {
                     .permitAll()
                     .anyRequest()
                     .authenticated())
-        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
-        // ── ADD THIS BLOCK ────────────────────────────────────
-        .oauth2Login(
-            oauth2 ->
-                oauth2
-                    /*
-                     * authorizationEndpoint:
-                     * The URL the frontend redirects to when the user
-                     * clicks "Login with Google":
-                     *   GET /oauth2/authorize/google
-                     *
-                     * Spring intercepts this and builds Google's auth URL.
-                     * This path must match shouldNotFilter in JwtAuthFilter.
-                     */
-                    .authorizationEndpoint(endpoint -> endpoint.baseUri("/oauth2/authorize"))
-                    /*
-                     * redirectionEndpoint:
-                     * The callback URL registered in Google Cloud Console:
-                     *   http://localhost:8080/login/oauth2/code/google
-                     *
-                     * Spring handles the code exchange automatically.
-                     * We never see the authorization code — Spring
-                     * exchanges it for tokens and calls our userService.
-                     */
-                    .redirectionEndpoint(endpoint -> endpoint.baseUri("/login/oauth2/code/*"))
-                    /*
-                     * userInfoEndpoint:
-                     * Wires our OAuth2UserService for the find-or-create logic.
-                     * Called after Spring exchanges the code for tokens.
-                     */
-                    .userInfoEndpoint(endpoint -> endpoint.userService(oAuth2UserService))
-                    /*
-                     * Success and failure handlers:
-                     * These fire after userInfoEndpoint returns.
-                     */
-                    .successHandler(oAuth2SuccessHandler)
-                    .failureHandler(oAuth2FailureHandler))
-        // ── END OAUTH2 BLOCK ──────────────────────────────────
+    if (!environment.matchesProfiles("local-no-google")) {
+      http.oauth2Login(
+          oauth2 ->
+              oauth2
+                  .authorizationEndpoint(endpoint -> endpoint.baseUri("/oauth2/authorize"))
+                  .redirectionEndpoint(endpoint -> endpoint.baseUri("/login/oauth2/code/*"))
+                  .userInfoEndpoint(endpoint -> endpoint.userService(oAuth2UserService))
+                  .successHandler(oAuth2SuccessHandler)
+                  .failureHandler(oAuth2FailureHandler));
+    }
 
-        .exceptionHandling(
-            ex ->
-                ex.authenticationEntryPoint(authenticationEntryPoint())
-                    .accessDeniedHandler(accessDeniedHandler()));
+    http.exceptionHandling(
+        ex ->
+            ex.authenticationEntryPoint(authenticationEntryPoint())
+                .accessDeniedHandler(accessDeniedHandler()));
 
     return http.build();
   }

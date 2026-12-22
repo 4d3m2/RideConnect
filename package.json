@@ -6,6 +6,9 @@
   },
   "scripts": {
     "prepare": "husky",
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "node scripts/dev.mjs --backend-only",
+    "test:dev": "node --test scripts/dev.test.mjs",
     "check:message": "commitlint",
     "check:staged": "git diff --cached --check && lint-staged",
     "check:frontend": "npm --prefix frontend run lint && npm --prefix frontend run format:check",

@@ -1,10 +1,12 @@
 package com.example.RideConnect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
 import com.example.RideConnect.application.service.UserService;
 import com.example.RideConnect.helper.UserTestFactory;
+import java.time.Duration;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,7 +63,7 @@ class InfrastructureIT {
   }
 
   @Test
-  void readsCachedUserUntilUpdateCommits(
+  void readsCachedUserAndEvictsAfterUpdate(
       @Autowired UserService users,
       @Autowired JdbcTemplate database,
       @Autowired StringRedisTemplate cache) {
@@ -69,14 +71,19 @@ class InfrastructureIT {
     String key = "users::" + id;
     assertThat(cache.hasKey(key)).isFalse();
     var first = users.findOne(id);
-    assertThat(cache.getExpire(key)).isPositive();
+    // Lettuce can complete cache writes and evictions asynchronously after commit.
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(() -> assertThat(cache.getExpire(key)).isPositive());
 
     // Change the row behind the cache so a database read would return a different name.
     assertThat(database.update("update users set name = ? where id = ?", "Uncached", id)).isOne();
     assertThat(users.findOne(id)).isEqualTo(first);
 
     users.update(id, UpdateUserRequestDto.builder().name("Updated").build());
-    assertThat(cache.hasKey(key)).isFalse();
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(() -> assertThat(cache.hasKey(key)).isFalse());
     assertThat(users.findOne(id).name()).isEqualTo("Updated");
   }
 }

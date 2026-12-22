@@ -19,12 +19,20 @@ class RuntimeSettings {
               "app.jwt.refresh-secret",
               "spring.datasource.password",
               "spring.data.redis.password",
-              "spring.security.oauth2.client.registration.google.client-secret",
               "spring.mail.password")) {
-        if (!StringUtils.hasText(environment.getProperty(key))) {
-          throw new IllegalStateException("Missing required setting " + key);
-        }
+        requireSetting(environment, key);
+      }
+      if (!environment.matchesProfiles("local-no-google")) {
+        requireSetting(environment, "spring.security.oauth2.client.registration.google.client-id");
+        requireSetting(
+            environment, "spring.security.oauth2.client.registration.google.client-secret");
       }
     };
+  }
+
+  private static void requireSetting(Environment environment, String key) {
+    if (!StringUtils.hasText(environment.getProperty(key))) {
+      throw new IllegalStateException("Missing required setting " + key);
+    }
   }
 }

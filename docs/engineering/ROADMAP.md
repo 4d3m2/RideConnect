@@ -22,6 +22,8 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 **2026-12-22.** [C1–C4 verified](phase-2.md) on [PR #8](https://github.com/4d3m2/RideConnect/pull/8). C5 enabled squash-only PR merges, PR-title defaults and automatic merged-branch cleanup. The remaining enforcement has a recorded plan exception. Private branch protection and rulesets returned 403. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement) until enforcement is available.
 
+**C3 follow-up.** The post-merge push failed on an immediate Redis eviction assertion. [PR #9](https://github.com/4d3m2/RideConnect/pull/9) verifies eventual writes and eviction with a five-second bound. The [startup follow-up](phase-2.md#local-startup-follow-up--2026-12-22) verified local registration through Mailpit and a loopback Google callback. The maintainer confirmed external inbox delivery and Google sign-in. Check the main push after integration. Brief stale reads remain possible with the current asynchronous cache writer.
+
 **Follow-up.** Triage inherited OSV advisories in a dedicated dependency update. CI reports existing findings and blocks new manifest/package/advisory combinations.
 
 - [x] **C1 · P0** Make tests self-contained. Move private runtime settings outside packaged resources. Supply safe, tracked test defaults. Correct profile keys and explicitly disable outbound jobs for tests. A clean checkout passes without a private file, SMTP or developer services. Production startup rejects missing required secrets. Inspect the packaged artifact.
@@ -57,8 +59,9 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 - [ ] **D1 · P1 · after C3 and R5** Build non-root multi-stage images. Configure proxy, private service networking, health checks, resource limits, secrets and graceful shutdown. Verify a documented fresh start, restart, persistence and teardown with disposable volumes.
 - [ ] **D2 · P1 · after D1** Run browser journeys through the proxy. Scan images, test migration failure and document backup, restore and rollback without deleting developer data.
+- [ ] **D3 · P1 · after D2** Make Compose the single documented entry point for the full local stack. Verify the API and UI start without host Maven or npm after initial configuration. Check live reload, debugging, signing key setup, mail modes and OAuth redirects before retiring the [Phase 2 launcher](../../scripts/dev.mjs). Remove obsolete root scripts, duplicate configuration, stale tests, CI steps and setup instructions. Retain a host workflow only for a demonstrated development need and document why.
 
-**Exit.** A new developer can launch a complete isolated stack and reproduce the checks from tracked examples.
+**Exit.** A new developer can launch a complete isolated stack with one documented Compose command after setup and reproduce the checks from tracked examples.
 
 ## Phase 6 · Production readiness
 
