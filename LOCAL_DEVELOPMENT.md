@@ -61,7 +61,9 @@ bash scripts/ci/check-dependencies.sh origin/main
 
 ## Isolated development services
 
-[Compose](compose.yaml) uses project-scoped volumes and loopback ports 15432 (PostgreSQL), 16379 (Redis), 11025 (SMTP) and 18025 ([Mailpit](http://127.0.0.1:18025)). Use a shell without runtime overrides. Change ports in a private copy of [.env.example](.env.example) if occupied. Keep the JDBC URL in sync with the database port. Use the same file for Compose and the API.
+**If Maven fails at `MailSenderAutoConfiguration`**, look for `Could not resolve placeholder 'MAIL_HOST'` near the bottom of the exception. Phase 2 removed the automatic classpath import of `secrets.properties`. Compose reads `--env-file` for containers only. The host JVM also needs the variables in its own shell. Setting the mail host alone leaves other required variables missing. Use the complete example below or supply an external configuration. Check for `Started BackendApplication` because DevTools can report Maven build success after application startup fails.
+
+[Compose](compose.yaml) uses project-scoped volumes and loopback ports 15432 (PostgreSQL), 16379 (Redis), 11025 (SMTP) and 18025 ([Mailpit](http://127.0.0.1:18025)). Use a shell without runtime overrides. Change ports in a private copy of [.env.example](.env.example) if occupied. Keep the JDBC URL in sync with the database port. Use the same file for Compose and the API. From the repository root run the following.
 
 ```sh
 docker compose --env-file .env.example up -d --wait
@@ -74,6 +76,13 @@ docker compose --env-file .env.example ps
   ./mvnw clean spring-boot:run \
     -Dspring-boot.run.arguments="--app.email-queue.worker.enabled=false --app.cleanup.refresh-token-cron=- --app.cleanup.password-reset-token-cron=-"
 )
+```
+
+If you are already in `backend/`, the equivalent local startup is below. The subshell exports the example values for this run only. The tracked example disables the email worker and both cleanup jobs.
+
+```sh
+docker compose -f ../compose.yaml --env-file ../.env.example up -d --wait &&
+  (set -a && . ../.env.example && set +a && ./mvnw spring-boot:run)
 ```
 
 Start the UI in a second terminal with `npm --prefix frontend run dev`. The example uses synthetic credentials, placeholder Google registration and a local mail sink. A signed-out `curl -i http://127.0.0.1:8080/api/v1/users` should return 401. After stopping the API, run `docker compose --env-file .env.example down` to retain the project volumes. Leave existing standalone containers and volumes alone.
