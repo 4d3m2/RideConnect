@@ -1,2 +1,1 @@
-cd backend && ./mvnw spotless:check && ./mvnw test
-cd ../frontend && npm run format && npm run lint:fix
+npm run check:staged

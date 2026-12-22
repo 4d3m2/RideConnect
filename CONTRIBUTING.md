@@ -1,6 +1,6 @@
 # Contributing to RideConnect
 
-Start with [current work](docs/engineering/HANDOFF.md), [local commands](LOCAL_DEVELOPMENT.md) and the [prioritized backlog](docs/engineering/ROADMAP.md). This is the agreed workflow. Automated enforcement is scheduled for Phases 1 and 2.
+Start with [current work](docs/engineering/HANDOFF.md), [installation and checks](LOCAL_DEVELOPMENT.md#install-and-verify-the-hooks) and the [prioritized backlog](docs/engineering/ROADMAP.md). Local hooks give feedback. Phase 2 will establish independent CI and hosted enforcement.
 
 ## One change per PR
 
@@ -9,6 +9,14 @@ Start with [current work](docs/engineering/HANDOFF.md), [local commands](LOCAL_D
 3. Use Conventional Commits for commits and the PR title. Use `type(scope): imperative summary`, for example `fix(auth): revoke expired sessions`. Choose a meaningful scope. Types are `feat`, `fix`, `refactor`, `test`, `docs`, `perf`, `build`, `ci`, `chore`, `style` and `revert`. Mark breaking changes with `!` and document impact and migration in the body.
 4. Test the change, inspect the full diff and open a PR to `main`. Describe the behavior before and after, linked work, test evidence, risks and rollback. Add screenshots for UI changes and migration notes for data changes.
 5. Review the diff as a maintainer. AI can assist, but the maintainer owns the decision. Resolve all conversations and pass required checks on the up-to-date branch. Squash merge through the PR using its validated title. Delete only merged feature branches. Preserve `master` as a reference.
+
+## Preparing a change
+
+Use the [issue template](.github/ISSUE_TEMPLATE/change.md) and [PR template](.github/pull_request_template.md). To reproduce a failure, include the revision, tool versions, working directory, synthetic inputs, exact command, expected behavior and observed error. Remove identifying data and credentials.
+
+Use one scope without spaces. Start the summary with a lowercase verb, omit the trailing period and keep the header within 100 characters. For example, `feat(api)!: remove the legacy login endpoint` needs a migration explanation. Commitlint checks header syntax. The maintainer reviews the meaning, imperative wording and breaking-change notes.
+
+Run the [shared checks](LOCAL_DEVELOPMENT.md#shared-validation-commands) before requesting integration. Verify the final PR title again if edited. The solo maintainer reviews the diff, tests and recovery plan without requiring a second approver. Use the exact checked title in the squash dialog.
 
 ## Engineering standards
 

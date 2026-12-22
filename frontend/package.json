@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "format:check": "prettier --check \"src/**/*.tsx\"",
     "format": "prettier --write \"src/**/*.tsx\"",
     "lint:fix": "eslint --fix"
   },
@@ -78,7 +79,6 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "lint-staged": "^17.0.5",
     "postcss": "^8.5",
     "prettier": "^3.8.3",
     "prettier-plugin-tailwindcss": "^0.8.0",

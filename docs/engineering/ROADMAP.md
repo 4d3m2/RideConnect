@@ -10,11 +10,13 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 ## Phase 1 local workflow and repository conventions
 
-- [ ] **G1 · P1** Establish a repeatable root install. Check Java 21, Node 22, npm, root and frontend lockfiles, Husky activation and available scripts. Document clean installation and the effects of each hook. Keep frontend and root dependencies distinct.
-- [ ] **G2 · P1 · after G1** Implement Commitlint, Husky and lint-staged to match [the contribution rules](../../CONTRIBUTING.md). Validate commit subjects, run fast checks on staged files, and use a pre-push hook for relevant heavier checks. Provide a safe path for backend checks without developer secrets, coordinated with C1. Until C1, explicitly document which checks can run. Keep CI authoritative.
-- [ ] **G3 · P1 · after G1** Add issue and PR templates with acceptance examples, risks, tests, migration and rollback notes. Document naming, squash titles, solo review and how to reproduce failures. Define the same validation commands for local and future CI use.
+- [x] **G1 · P1** Establish a repeatable root install. Check Java 21, Node 22, npm, root and frontend lockfiles, Husky activation and available scripts. Document clean installation and the effects of each hook. Keep frontend and root dependencies distinct.
+- [x] **G2 · P1 · after G1** Implement Commitlint, Husky and lint-staged to match [the contribution rules](../../CONTRIBUTING.md). Validate commit subjects, run fast checks on staged files, and use a pre-push hook for relevant heavier checks. Provide a safe path for backend checks without developer secrets, coordinated with C1. Until C1, explicitly document which checks can run. Keep CI authoritative.
+- [x] **G3 · P1 · after G1** Add issue and PR templates with acceptance examples, risks, tests, migration and rollback notes. Document naming, squash titles, solo review and how to reproduce failures. Define the same validation commands for local and future CI use.
 
-**Exit.** In a disposable Git fixture or worktree, prove a valid commit succeeds, an invalid message fails, a lint failure stops a commit, partially staged and unrelated files remain intact, and docs-only work runs without credentials. Demonstrate a failing pre-push check without publishing. Record commands and changed files. Defer hosted settings to Phase 2.
+**Exit.** In a disposable Git fixture or worktree, prove a valid commit succeeds, an invalid message fails, a lint failure stops a commit, partially staged and unrelated files remain intact, and docs-only work runs without credentials. Demonstrate a failing pre-push check without publishing. Record commands and changed files. Defer hosted settings to Phase 2. [Local verification](phase-1.md)
+
+**Follow-up.** Confirm where the prototype is backed up before any branch cleanup. The remote did not advertise the local `master` tip during the Phase 1 check.
 
 ## Phase 2 · CI and main protection
 
