@@ -1,5 +1,7 @@
 # RideConnect
 
+**Resuming development?** Start with the [current handoff](docs/engineering/HANDOFF.md), [contribution rules](CONTRIBUTING.md) and [local commands](LOCAL_DEVELOPMENT.md). The [engineering backlog](docs/engineering/ROADMAP.md) tracks progress. AI sessions should read [AGENTS.md](AGENTS.md) first.
+
 ## Overview
 
 RideConnect is a ride-sharing project with an implemented backend authentication and user management platform, plus a Next.js frontend focused on auth flows and a protected dashboard. The current codebase includes:
@@ -7,7 +9,7 @@ RideConnect is a ride-sharing project with an implemented backend authentication
 * Backend: Spring Boot 4, Spring Security, JWT access/refresh cookies, OAuth2 login, email verification, password reset, Redis, Flyway, and user/account management.
 * Frontend: Next.js 16 + React 19 + TypeScript auth UI, custom Axios client, and cookie-based session refresh.
 
-The ride/trip booking domain is still planned and not yet implemented in code.
+The trip and booking prototype lives on `master`. Work on `main` follows the [integration decision](docs/engineering/adr/0001-delivery.md).
 
 ---
 
@@ -19,7 +21,7 @@ The ride/trip booking domain is still planned and not yet implemented in code.
 * Local user registration/login
 * Email verification flow
 * Password reset flow
-* OAuth2 social login (Google, GitHub)
+* Google OAuth2 configuration. The GitHub button has no corresponding provider registration in the checked-in configuration.
 * JWT access + refresh token handling
 * HTTP-only cookie session management
 * Redis integration and caching support
@@ -56,8 +58,6 @@ The ride/trip booking domain is still planned and not yet implemented in code.
 * React 19
 * TypeScript 5.7.3
 * Axios
-* @tanstack/react-query
-* Zustand
 * Radix UI
 * Tailwind CSS 4
 * ESLint + Prettier
@@ -96,17 +96,18 @@ backend/src/main/java/com/example/RideConnect/
 frontend/src/app/           # Next.js app routes
 frontend/src/components/    # UI and auth components
 frontend/src/lib/           # API client, auth hooks, constants, utils
-frontend/src/styles/        # global styles
+frontend/src/app/globals.css # global styles
 ```
 
 ---
 
 ## Local Setup
 
+These commands assume local configuration and services are already available. See the [local guide](LOCAL_DEVELOPMENT.md) before starting, especially if you want to disable outgoing mail.
+
 ### Backend
 
-1. Open a terminal in `backend`
-2. Run:
+Start the API from the repository root.
 
 ```bash
 cd backend
@@ -117,12 +118,11 @@ The backend listens on `http://localhost:8080` by default.
 
 ### Frontend
 
-1. Open a terminal in `frontend`
-2. Install dependencies and start the app:
+In a second terminal at the repository root, install dependencies and start the app.
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -132,7 +132,7 @@ The frontend listens on `http://localhost:3000` by default.
 
 ## Environment Configuration
 
-The backend reads `application.yml` and imports `classpath:secrets.properties`. Example values are present in `backend/src/main/resources/secrets.properties`.
+The backend currently requires `backend/src/main/resources/secrets.properties`, even for the test profile. This private file is ignored by Git and absent from a fresh checkout. Self-contained tests and example configuration are tracked under C1 in the [backlog](docs/engineering/ROADMAP.md).
 
 ### Important backend variables
 
@@ -180,6 +180,5 @@ The backend reads `application.yml` and imports `classpath:secrets.properties`. 
 
 ## Notes
 
-* The frontend does not use `next-auth`; it uses a custom auth implementation with HTTP-only cookies and transparent refresh handling in `frontend/src/lib/api/client.ts`.
+* The frontend uses HTTP-only cookies and transparent session refresh in `frontend/src/lib/api/client.ts`.
 * The backend currently focuses on secure user authentication, authorization, and account workflows.
-* The current codebase does not yet include a ride/trip booking engine.

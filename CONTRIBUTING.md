@@ -1,0 +1,34 @@
+# Contributing to RideConnect
+
+Start with [current work](docs/engineering/HANDOFF.md), [local commands](LOCAL_DEVELOPMENT.md) and the [prioritized backlog](docs/engineering/ROADMAP.md). This is the agreed workflow. Automated enforcement is scheduled for Phases 1 and 2.
+
+## One change per PR
+
+1. Select a backlog item or issue. State the problem, scope, acceptance examples, dependencies and any irreversible effects. Record consequential design decisions in `docs/engineering/adr/` with status, alternatives, rationale and consequences.
+2. Start with a clean, current `main`. Branch with a type and short lowercase description, for example `feat/trip-search`, `fix/session-rotation` or `docs/booking-rules`. Keep unrelated cleanup separate.
+3. Use Conventional Commits for commits and the PR title. Use `type(scope): imperative summary`, for example `fix(auth): revoke expired sessions`. Choose a meaningful scope. Types are `feat`, `fix`, `refactor`, `test`, `docs`, `perf`, `build`, `ci`, `chore`, `style` and `revert`. Mark breaking changes with `!` and document impact and migration in the body.
+4. Test the change, inspect the full diff and open a PR to `main`. Describe the behavior before and after, linked work, test evidence, risks and rollback. Add screenshots for UI changes and migration notes for data changes.
+5. Review the diff as a maintainer. AI can assist, but the maintainer owns the decision. Resolve all conversations and pass required checks on the up-to-date branch. Squash merge through the PR using its validated title. Delete only merged feature branches. Preserve `master` as a reference.
+
+## Engineering standards
+
+**Backend.** Use Java 21 and the checked-in Maven wrapper. Keep controllers responsible for HTTP mapping, validation and principal extraction. Check authorization and ownership on the server. Express use cases and transaction boundaries in application services. Keep state transitions in domain methods, with typed errors mapped centrally. Use explicit request and audience-specific response DTOs. Keep persistence and network details behind module boundaries.
+
+**Data and contracts.** Version APIs consistently under `/api/v1`. Document success, errors, permissions, pagination and compatibility. Keep schema changes in forward Flyway migrations. Enforce invariants with database constraints and transaction-safe writes. Use exact money types with explicit currency and documented rounding. Define time zone semantics at the API boundary. Test migrations and concurrent writes against PostgreSQL. Keep Redis data reconstructible or provide a recovery mechanism for jobs.
+
+**Frontend.** Use strict TypeScript. Separate route composition, feature behavior, API contracts and reusable controls. Reuse the shared HTTP client and cookie session handling. Represent loading, empty, failure and success states. Test keyboard access, labels, responsive layouts and critical interactions. Client-side guards support navigation. The backend decides access.
+
+**Privacy and operation.** Minimize sensitive fields in requests, responses, caches, telemetry and logs. Keep private configuration outside tracked files and release artifacts. Define timeouts and outage behavior for dependencies. Document recovery, compatibility and observable failure signals for operational changes.
+
+## Definition of Done
+
+Apply relevant items to each PR and explain any deferred checks.
+
+- [ ] Acceptance examples pass, including failure paths, permissions and boundary conditions.
+- [ ] A bug fix includes a regression test. A new rule has unit tests. Persistence, Redis, HTTP boundaries and races have appropriate integration tests. Critical user journeys have browser coverage.
+- [ ] Formatting, lint, strict typing, tests and builds pass for affected areas. Document known baseline failures separately. Required CI checks pass before merge.
+- [ ] API, migration, security, performance and operational impacts were reviewed. Changes have a safe rollout and recovery plan.
+- [ ] No sensitive data, unrelated edits or generated files enter the diff.
+- [ ] Docs, decision records and handoff reflect actual status. The maintainer has reviewed the PR and resolved feedback.
+
+For documentation-only work, verify paths, examples, internal links and whitespace. Do not count a mocked test as evidence of database locking, browser behavior or external delivery.
