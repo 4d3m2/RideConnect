@@ -30,9 +30,10 @@ Run the [shared checks](LOCAL_DEVELOPMENT.md#shared-validation-commands) before 
 
 ## Definition of Done
 
-Apply relevant items to each PR and explain any deferred checks.
+Apply relevant items to each PR in every phase. Explain any deferred checks and link their follow-up. The [Phase 3.5 review](docs/engineering/ROADMAP.md#phase-35--security-review) uses this evidence across the integrated application.
 
 - [ ] Acceptance examples pass, including failure paths, permissions and boundary conditions.
+- [ ] Identify affected permissions, untrusted inputs and sensitive data. Record which security controls apply and how they were verified. Include a regression test for each security fix and verify denied requests cannot make unauthorized changes.
 - [ ] A bug fix includes a regression test. A new rule has unit tests. Persistence, Redis, HTTP boundaries and races have appropriate integration tests. Critical user journeys have browser coverage.
 - [ ] Formatting, lint, strict typing, tests and builds pass for affected areas. Document known baseline failures separately. Required CI checks pass before merge.
 - [ ] API, migration, security, performance and operational impacts were reviewed. Changes have a safe rollout and recovery plan.

@@ -37,17 +37,36 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 ## Phase 3 · Account integrity and architecture
 
+Work in order from A1 through A5. Include the relevant security checks in each change and link the evidence in the [phase record](phase-3.md). Keep PRs focused. A2 can span several PRs.
+
 - [x] **A1 · P0** Start every signup as a passenger. Keep roles off client contracts. Restrict admin access changes to server operators and separate support from self-service. Verify public, owner and admin fields through HTTP and cache-hit tests. [Evidence and PR state](phase-3.md) · [ADR 0003](adr/0003-account-access.md)
-- [ ] **A2 · P0 · after A1** Prove session rotation and revocation against committed PostgreSQL state, including simultaneous refresh, password changes and administrator grants or revocations. Unify token issuance. Document and test CSRF, cookie, origin, trusted proxy and Redis outage policies.
-- [ ] **A3 · P1** Decide delivery guarantees in an ADR. Verify no mail after rollback, recovery from backend and worker interruption, retry limits, dead lettering and replay with synthetic mail. Minimize retention of job data.
-- [ ] **A4 · P1** Introduce enforceable module boundaries, typed errors, versioned API contracts, migration conventions and architecture tests. Migrate one capability as an example. Record remaining exceptions.
-- [ ] **A5 · P1 · after A1–A2** Align provider UI, session refresh and profile contracts. Remove unused dependencies after verification. Establish component tests and a Playwright sign-in journey. Include failure and accessibility states.
+- [ ] **A2 · P0 · after A1** Secure browser sessions and authentication. Start with committed PostgreSQL tests. Complete all three checks below.
+  - [ ] **A2.1 · Session lifecycle.** Use independent transactions to observe rotation, reuse, logout and revocation after success and rejection. Exercise simultaneous refresh, password changes and resets, suspension, and operator grants and revocations. Prove a refresh cannot create two usable successors and revoked access stays revoked. Unify password and OAuth token issuance.
+  - [ ] **A2.2 · Browser requests.** Define and enforce CSRF protection for cookie-based state changes, including authentication forms. Verify legitimate requests succeed and requests missing required proof or from disallowed origins leave state unchanged. Test CORS, trusted proxy handling, cookie flags, paths, expiry and clearing in development and production configurations.
+  - [ ] **A2.3 · Abuse and outages.** Document rate limits and Redis failure behavior for sign-in, registration and recovery. Test limits, recovery and dependency outages, including how the server identifies clients behind trusted proxies.
+- [ ] **A3 · P1** Decide delivery guarantees in an ADR. Verify no mail after rollback, recovery from backend and worker interruption, retry limits, dead lettering and replay with synthetic mail. Test token expiry, single use and safe replay. Minimize sensitive job data, bound retention and verify tokens stay out of logs.
+- [ ] **A4 · P1** Introduce enforceable module boundaries, typed errors, versioned API contracts, migration conventions and architecture tests. Migrate one capability as an example. Test server-side input validation, parameterized queries, allowlisted dynamic choices and safe errors. Keep request data out of shell commands. Record remaining exceptions.
+- [ ] **A5 · P1 · after A1–A2** Align provider UI, session refresh and profile contracts. Remove unused dependencies after verification. Establish component tests and a Playwright sign-in journey covering failure, accessibility, CSRF and concurrent refresh. Verify safe rendering of untrusted text and URLs, a Content Security Policy and other browser security headers.
 
 **Before release.** Verify separate operator and runtime database permissions, privileged account MFA and recovery controls. Keep the [first-publication rule](adr/0003-account-access.md) for R2 and R5. Request a driving license only on attempted publication and persist driver access alongside passenger access in the same successful transaction.
 
-**Exit.** No known unresolved account release blockers. The account example, browser checks and failure tests provide a template for ride features.
+**Exit.** A1–A5 have verified evidence and no known unresolved account release blockers. The account example, browser checks and failure tests provide a template for ride features. Stop here and hand off to Phase 3.5 in a new chat.
+
+## Phase 3.5 · Security review
+
+**Required after Phase 3 and before Phase 4.** Review the integrated application on current main. Use [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/) as the reference, with Level 2 as the production target. Reuse Phase 3 evidence, verify it still applies and close gaps with focused changes. Use isolated services, synthetic data and no real delivery.
+
+- [ ] **S1 · P0** Record the reviewed revision, scope, trust boundaries and applicable ASVS requirements in a dated Phase 3.5 record. For each requirement record the versioned ID, status, evidence or reason it does not apply, and any follow-up. Distinguish unverified controls from confirmed defects.
+- [ ] **S2 · P0** Verify authentication, authorization, ownership, recovery, session invalidation, CSRF and abuse controls across API and browser flows. Include server-only admin grants, privileged MFA, recovery and auditability.
+- [ ] **S3 · P0** Verify XSS prevention, safe URL handling, browser headers, SQL parameter binding, command execution boundaries and database least privilege. Check isolation between the web process, migration owner and server operator.
+- [ ] **S4 · P0** Review sensitive data in responses, caches, queues, errors and logs. Check secret handling, build artifacts and dependency advisories, including inherited findings. Record decisions and remediation for each material risk.
+- [ ] **S5 · P0** Fix release blockers, add automated regression coverage and rerun applicable checks on the integrated revision. Link evidence and document residual risks, including any controls that require a deployment environment.
+
+**Exit.** S1–S5 are verified, no known security release blockers remain, and the maintainer has reviewed the evidence and outstanding risks. Track deployment-only checks explicitly for production readiness. A green CI run alone cannot establish ASVS conformance. Stop before Phase 4.
 
 ## Phase 4 · Recover the ride features
+
+**Entry.** Confirm the [Phase 3.5 security review](#phase-35--security-review) has met its exit criteria before R1. Apply the [Definition of Done](../../CONTRIBUTING.md#definition-of-done) throughout this and subsequent phases.
 
 - [ ] **R1 · P0** Resolve the [product decisions](phase-0.md#decisions-still-needed). Write a transition table, permission matrix and acceptance examples. Decide exact money, time, vehicle capacity, cancellation and rebooking semantics.
 - [ ] **R2 · P1 · after R1** Port profile and trip behavior in separate PRs. Add forward migrations, owner-only edits, lifecycle rules, capacity constraints, public driver summaries and versioned APIs. Prove existing V1 data survives upgrade.

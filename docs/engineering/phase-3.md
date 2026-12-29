@@ -4,7 +4,7 @@
 
 **Integration.** GitHub read-back confirmed [PR #9](https://github.com/4d3m2/RideConnect/pull/9) squash merged five commits onto `41fb62d`. The PR head `0e2a28d` and the one-parent main commit `58e74f0` share tree `442d43b`. [Main push CI](https://github.com/4d3m2/RideConnect/actions/runs/51186810565) succeeded. The clean local and remote main matched. Local master remains `a8d2773`.
 
-**Delivery.** [PR #10](https://github.com/4d3m2/RideConnect/pull/10) is open from `fix/account-audiences` based on `58e74f0`. Implementation commit `6fdab99` and this record belong to the same PR. No merge, deployment, live database operation or settings change. Check CI on the latest revision with `gh pr checks 10`.
+**Delivery.** [PR #10](https://github.com/4d3m2/RideConnect/pull/10) from `fix/account-audiences` was squash merged onto `58e74f0` as `3140e2c`. The [PR checks](https://github.com/4d3m2/RideConnect/actions/runs/52515883661) passed at `4dd5c2f`. That head and the squash commit share tree `b9e1c12`. Conventions, Backend, Frontend and Scans passed on the [main push](https://github.com/4d3m2/RideConnect/actions/runs/52518733501).
 
 **Policy.** [ADR 0003](adr/0003-account-access.md) documents passenger-only signup, explicit operator approval, current session authorization and first publication. The old alternate creation route and role listing are retired. [Account API](../../backend/src/main/java/com/example/RideConnect/docs/users.md) documents the breaking contracts. V2 preserves V1, starts with zero trusted admins and records grants and revocations separately from historical roles. The [server procedure](../../LOCAL_DEVELOPMENT.md#administrator-access) requires a verified existing account for a grant. No new passwords, pay data or role choices are collected.
 
@@ -19,4 +19,12 @@
 
 The maintainer confirmed the app is undeployed. Provision separate database identities and review operator authentication, privileged account recovery and MFA before release. Local development still uses one database owner. Require a maintenance window for grants until A2 covers concurrent issuance. Review existing role rows privately if upgrading. Keep old servers offline and roll forward on failure. Never restore public account creation as a rollback.
 
-A2 is next following review and integration of #10. A3–A5 remain open. The first-publication prompt and account transition have no trip route yet. Wire them together in R2/R5 when recovering publishing. License entry alone does not establish license authenticity.
+A2 is next. A3–A5 remain open. The first-publication prompt and account transition have no trip route yet. Wire them together in R2/R5 when recovering publishing. License entry alone does not establish license authenticity.
+
+## Security planning · 2026-12-29
+
+The maintainer approved integrating security work into [A2–A5](ROADMAP.md#phase-3--account-integrity-and-architecture) and requiring a separate [Phase 3.5 review](ROADMAP.md#phase-35--security-review) before R1. Use the updated Definition of Done and PR template in every phase. Record evidence against the chosen ASVS version. No security rating or conformance claim is implied.
+
+The documentation branch `docs/security-roadmap` starts at `3140e2c`. GitHub PR and commit metadata, `git show -s --format='%H %T' 4dd5c2f` and `gh run view 52518733501` confirmed the A1 integration above. Local and remote main matched. Preserved master at `a8d2773`. Checked local Markdown targets and headings, roadmap order, task status and `git diff --check`. No application changes or runtime tests in this planning update.
+
+Start A2.1 by observing the committed session state in a separate PostgreSQL transaction after each refresh outcome. Keep the grant maintenance window until the concurrent issuance cases are verified. No A2 or Phase 3.5 checks have been marked complete.
