@@ -8,7 +8,6 @@ import { useAuth } from '@/lib/auth/hooks';
 import { validatePassword } from '@/lib/utils/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
   FormControl,
@@ -28,7 +27,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
 import { AlertCircle, Check, CheckCircle2, X } from 'lucide-react';
 
-// ----- Cleaned-up validation schema (no admin) -----
 const extendedRegisterSchema = z
   .object({
     firstName: z.string().min(1, 'First name is required'),
@@ -42,27 +40,11 @@ const extendedRegisterSchema = z
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirmPassword: z.string(),
     photo: z.string().url('Must be a valid URL').optional().or(z.literal('')),
-    // Roles limited to passenger and driver
-    roles: z.array(z.enum(['ROLE_PASSENGER', 'ROLE_DRIVER'])),
-    // Driver conditional field
-    licenseNumber: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
-  })
-  .refine(
-    (data) => {
-      if (data.roles.includes('ROLE_DRIVER')) {
-        return data.licenseNumber && data.licenseNumber.length > 0;
-      }
-      return true;
-    },
-    {
-      message: 'License number is required for drivers',
-      path: ['licenseNumber'],
-    },
-  );
+  });
 
 type RegisterFormData = z.infer<typeof extendedRegisterSchema>;
 
@@ -89,8 +71,6 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
       password: '',
       confirmPassword: '',
       photo: '',
-      roles: ['ROLE_PASSENGER'],
-      licenseNumber: '',
     },
   });
 
@@ -98,14 +78,6 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
     control: form.control,
     name: 'password',
   });
-
-  const roles =
-    useWatch({
-      control: form.control,
-      name: 'roles',
-    }) ?? [];
-  const isDriver = roles.includes('ROLE_DRIVER');
-  // No more isAdmin
 
   const passwordRequirements = password
     ? validatePassword(password).requirements
@@ -136,9 +108,6 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
         cin: data.cin,
         address: data.address,
         photo: data.photo,
-        roles: data.roles,
-        licenseNumber: data.licenseNumber,
-        // salary removed – no longer needed
       });
 
       setSuccessMessage(
@@ -146,8 +115,8 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
       );
 
       onSuccess?.();
-    } catch (err) {
-      console.error('[RegisterForm] Registration error:', err);
+    } catch {
+      // The auth context provides the display message.
     } finally {
       setIsSubmitting(false);
     }
@@ -327,72 +296,6 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
             </FormItem>
           )}
         />
-
-        {/* Roles (only passenger & driver) */}
-        <FormField
-          control={form.control}
-          name="roles"
-          render={() => (
-            <FormItem>
-              <FormLabel>Roles</FormLabel>
-              <div className="flex flex-wrap gap-4">
-                {['ROLE_PASSENGER', 'ROLE_DRIVER'].map((role) => (
-                  <FormField
-                    key={role}
-                    control={form.control}
-                    name="roles"
-                    render={({ field }) => {
-                      const isChecked = field.value?.includes(
-                        role as 'ROLE_PASSENGER' | 'ROLE_DRIVER',
-                      );
-                      return (
-                        <FormItem className="flex items-center space-x-2 space-y-0">
-                          <FormControl>
-                            <Checkbox
-                              checked={isChecked}
-                              onCheckedChange={(checked) => {
-                                const newValue = checked
-                                  ? [...field.value, role]
-                                  : field.value.filter((v) => v !== role);
-                                field.onChange(newValue);
-                              }}
-                              disabled={isDisabled}
-                            />
-                          </FormControl>
-                          <FormLabel className="font-normal">
-                            {role === 'ROLE_PASSENGER' ? 'Passenger' : 'Driver'}
-                          </FormLabel>
-                        </FormItem>
-                      );
-                    }}
-                  />
-                ))}
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Conditional: License Number for Driver */}
-        {isDriver && (
-          <FormField
-            control={form.control}
-            name="licenseNumber"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>License Number</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="Driver's license number"
-                    disabled={isDisabled}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
 
         {/* Password requirements list */}
         <div className="bg-muted/50 p-3 rounded-md space-y-2">

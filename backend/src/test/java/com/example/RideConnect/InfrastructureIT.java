@@ -3,13 +3,27 @@ package com.example.RideConnect;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
-import com.example.RideConnect.application.service.UserService;
+import com.example.RideConnect.application.port.RefreshTokenRepository;
+import com.example.RideConnect.application.port.UserRepository;
+import com.example.RideConnect.domain.entity.RefreshToken;
+import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.domain.enums.Role;
+import com.example.RideConnect.helper.AuthTestFactory;
 import com.example.RideConnect.helper.UserTestFactory;
+import com.example.RideConnect.infrastructure.security.jwt.JwtService;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,17 +31,22 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @TestPropertySource(
     locations = "classpath:application-test.properties",
     properties = {
+      "server.address=127.0.0.1",
       "spring.datasource.driver-class-name=org.postgresql.Driver",
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.flyway.enabled=true",
@@ -58,32 +77,369 @@ class InfrastructureIT {
     flyway.validate();
     assertThat(flyway.info().applied())
         .extracting(m -> m.getScript())
-        .contains("V1__initial_schema.sql");
+        .containsExactly("V1__initial_schema.sql", "V2__admin_grants.sql");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
+  @Value("${local.server.port}")
+  int port;
+
+  @Autowired ObjectMapper json;
+  @Autowired UserRepository accounts;
+  @Autowired JwtService jwt;
+  @Autowired StringRedisTemplate cache;
+  @Autowired JdbcTemplate database;
+
+  private static final String[] PUBLIC = {"id", "name", "photo", "rating"};
+  private static final String[] OWNER = {
+    "id",
+    "name",
+    "lastname",
+    "birthDate",
+    "age",
+    "sex",
+    "address",
+    "email",
+    "phone",
+    "photo",
+    "verified",
+    "profileComplete",
+    "status",
+    "rating",
+    "createdAt",
+    "updatedAt"
+  };
+  private static final String[] ADMIN = {
+    "id", "name", "lastname", "email", "verified", "profileComplete", "status", "licenseNumber"
+  };
+
+  @Autowired RefreshTokenRepository sessions;
+
+  private User persist(User user) {
+    user.setId(null);
+    user.setEmail(UUID.randomUUID() + "@example.invalid");
+    user.setCin(UUID.randomUUID().toString().substring(0, 8));
+    user.setProfileComplete(true);
+    return accounts.save(user);
+  }
+
+  private String session(User user) {
+    var id = UUID.randomUUID().toString();
+    sessions.save(
+        RefreshToken.builder()
+            .user(user)
+            .tokenId(id)
+            .tokenHash(jwt.hashToken(id))
+            .expiresAt(LocalDateTime.now().plusHours(1))
+            .build());
+    return jwt.generateAccessToken(user, id);
+  }
+
   @Test
-  void readsCachedUserAndEvictsAfterUpdate(
-      @Autowired UserService users,
-      @Autowired JdbcTemplate database,
-      @Autowired StringRedisTemplate cache) {
-    var id = users.create(UserTestFactory.aCreatePassengerRequest()).id();
-    String key = "users::" + id;
+  void registrationRejectsAllRoleInputsAndAlwaysCreatesPassengers() throws Exception {
+    var body = json.valueToTree(AuthTestFactory.aRegisterRequest()).asObject();
+    String path = "/auth/register";
+    for (String role : new String[] {"ROLE_ADMIN", "ROLE_DRIVER", "ROLE_PASSENGER"}) {
+      body.putArray("roles").add(role);
+      request(null, "POST", path, body, 400);
+    }
+    body.remove("roles");
+    for (String field : new String[] {"role", "salary", "licenseNumber", "verified", "status"}) {
+      body.put(field, "blocked");
+      request(null, "POST", path, body, 400);
+      body.remove(field);
+    }
+    var email = body.get("email").asString();
+    assertThat(accounts.findByEmail(email)).isEmpty();
+    request(null, "POST", path, body, 200);
+    var account = accounts.findByEmail(email).orElseThrow();
+    assertThat(account.getRoles()).containsExactly(Role.ROLE_PASSENGER);
+    assertThat(account.getLicenseNumber()).isNull();
+    assertThat(account.getSalary()).isNull();
+  }
+
+  private int changeAccess(User user, String confirmation) throws Exception {
+    postgres.copyFileToContainer(
+        MountableFile.forHostPath("../scripts/admin/admin-access.sql"), "/tmp/grant.sql");
+    return postgres
+        .execInContainer(
+            "sh",
+            "-c",
+            """
+        printf '%s\n' "$1" "$2" | psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/grant.sql
+        """,
+            "grant",
+            user.getId().toString(),
+            confirmation)
+        .getExitCode();
+  }
+
+  @Test
+  void onlyServerScriptCanGrantAdminAndExistingSessionsCannotInheritAccess() throws Exception {
+    var passenger = persist(UserTestFactory.aPassenger());
+    var target = persist(UserTestFactory.aPendingUser());
+    var create = json.createObjectNode();
+    create.putArray("roles").add("ROLE_ADMIN");
+    request(null, "POST", "/users", create, 401);
+    request(passenger, "POST", "/users", create, 403);
+    assertThat(changeAccess(target, "GRANT")).isNotZero();
+    target.activate();
+    accounts.save(target);
+    request(persist(UserTestFactory.anAdmin()), "GET", "/users", null, 403);
+    request(target, "GET", "/users", null, 403);
+    assertThat(changeAccess(target, "cancel")).isNotZero();
+    var oldToken = session(target);
+    database.update(
+        """
+        insert into password_reset_tokens (id, created_at, expires_at, token_hash, used, user_id)
+        values (?, localtimestamp, localtimestamp + interval '5 minutes', ?, false, ?)
+        """,
+        UUID.randomUUID(),
+        jwt.hashToken("synthetic-reset"),
+        target.getId());
+    assertThat(changeAccess(target, "GRANT")).isZero();
+    assertThat(changeAccess(target, "GRANT")).isNotZero();
+    var admin = accounts.findById(target.getId()).orElseThrow();
+    assertThat(admin.getRoles()).containsExactly(Role.ROLE_PASSENGER);
+
+    assertThat(
+            database.queryForObject(
+                "select used from password_reset_tokens where user_id = ?",
+                Boolean.class,
+                admin.getId()))
+        .isTrue();
+    try (var client = HttpClient.newHttpClient()) {
+      var oldRequest =
+          HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/users"))
+              .header("Authorization", "Bearer " + oldToken)
+              .build();
+      assertThat(client.send(oldRequest, HttpResponse.BodyHandlers.discarding()).statusCode())
+          .isEqualTo(401);
+    }
+    request(admin, "POST", "/users", create, 403);
+    String path = "/users/" + admin.getId();
+    request(admin, "PUT", "/admin" + path, create, 400);
+    request(passenger, "GET", "/admin" + path, null, 403);
+    request(passenger, "GET", "/users", null, 403);
+
+    request(passenger, "DELETE", path, null, 403);
+    var salary = json.readTree("{\"salary\":1234}");
+    request(
+        passenger,
+        "PUT",
+        "/admin" + path,
+        json.createObjectNode().put("licenseNumber", "TEST"),
+        403);
+    request(admin, "PUT", "/admin" + path, json.readTree("{\"licenseNumber\":\"unused\"}"), 400);
+    request(admin, "PUT", "/admin" + path, salary, 400);
+    var list = request(admin, "GET", "/users", null, 200).get("content");
+    assertThat(list.size()).isPositive();
+    list.forEach(row -> assertThat(row.propertyNames()).containsExactlyInAnyOrder(ADMIN));
+    assertThat(changeAccess(admin, "REVOKE")).isZero();
+    request(admin, "GET", "/users", null, 403);
+    assertThat(
+            database.queryForObject(
+                """
+        select count(*) from admin_grants where user_id = ? and granted_by is not null
+        and revoked_by is not null and revoked_at >= granted_at
+        """,
+                Integer.class,
+                admin.getId()))
+        .isOne();
+  }
+
+  @Test
+  void restrictedWebRoleCanReadButCannotGrantOrRevoke(@Autowired TransactionTemplate tx) {
+    database.execute("create role web_test nologin");
+    database.execute("grant select on admin_grants to web_test");
+    for (String sql :
+        new String[] {
+          "insert into admin_grants(user_id) values (gen_random_uuid())",
+          "update admin_grants set revoked_at = now()",
+          "delete from admin_grants"
+        }) {
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () ->
+                  tx.executeWithoutResult(
+                      status -> {
+                        database.execute("set local role web_test");
+                        assertThat(
+                                database.queryForObject(
+                                    "select count(*) from admin_grants", Integer.class))
+                            .isNotNegative();
+                        database.execute(sql);
+                      }))
+          .hasRootCauseInstanceOf(java.sql.SQLException.class)
+          .hasStackTraceContaining("permission denied for table admin_grants");
+    }
+  }
+
+  private User operatorApprovedAdmin() throws Exception {
+    var user = persist(UserTestFactory.aPassenger());
+    assertThat(changeAccess(user, "GRANT")).isZero();
+    return user;
+  }
+
+  @Test
+  void loginAndRefreshReturnOnlyOwnerFields() throws Exception {
+    var dto = AuthTestFactory.aRegisterRequest();
+    var body = json.valueToTree(dto).asObject();
+    body.put("email", "session@example.invalid").put("cin", "90000009");
+    request(null, "POST", "/auth/register", body, 200);
+    var account = accounts.findByEmail("session@example.invalid").orElseThrow();
+    account.activate();
+    accounts.save(account);
+
+    var cookies = new CookieManager();
+    try (var browser = HttpClient.newBuilder().cookieHandler(cookies).build()) {
+      var credentials =
+          json.createObjectNode().put("email", account.getEmail()).put("password", dto.password());
+      var login = request(browser, null, "POST", "/auth/login", credentials, 200);
+      var access =
+          cookies.getCookieStore().getCookies().stream()
+              .filter(c -> c.getName().equals("accessToken"))
+              .findFirst()
+              .orElseThrow();
+      var payload = json.readTree(Base64.getUrlDecoder().decode(access.getValue().split("\\.")[1]));
+      assertThat(payload.propertyNames()).containsExactlyInAnyOrder("sub", "tokenId", "iat", "exp");
+      assertThat(login.propertyNames()).containsExactlyInAnyOrder(OWNER);
+      assertThat(request(browser, null, "POST", "/auth/refresh", null, 200)).isEqualTo(login);
+      assertThat(request(browser, null, "GET", "/users/me", null, 200)).isEqualTo(login);
+    }
+  }
+
+  @Test
+  void allAudiencesHitOnlyThePublicCacheAndPrivateReadsStayFresh() throws Exception {
+    User driver = persist(UserTestFactory.aDriver());
+    var id = driver.getId();
+    var passenger = persist(UserTestFactory.aPassenger());
+    var admin = operatorApprovedAdmin();
+    String path = "/users/" + id;
+    String key = "public-users-v1::" + id;
+    cache
+        .opsForValue()
+        .set("users::" + id, "{\"name\":\"Legacy\",\"cin\":\"private\"}", Duration.ofMinutes(1));
     assertThat(cache.hasKey(key)).isFalse();
-    var first = users.findOne(id);
-    // Lettuce can complete cache writes and evictions asynchronously after commit.
+    var first = request(passenger, "GET", path, null, 200);
+    assertThat(first.propertyNames()).containsExactlyInAnyOrder(PUBLIC);
+    assertThat(first.get("name").asString()).isEqualTo(driver.getName());
     await()
         .atMost(Duration.ofSeconds(5))
         .untilAsserted(() -> assertThat(cache.getExpire(key)).isPositive());
+    assertThat(json.readTree(cache.opsForValue().get(key)).propertyNames())
+        .containsExactlyInAnyOrder(PUBLIC);
 
-    // Change the row behind the cache so a database read would return a different name.
+    // Only a cache hit can return the old name.
     assertThat(database.update("update users set name = ? where id = ?", "Uncached", id)).isOne();
-    assertThat(users.findOne(id)).isEqualTo(first);
+    request(null, "GET", path, null, 401);
+    for (User caller : new User[] {driver, admin, passenger}) {
+      assertThat(request(caller, "GET", path, null, 200)).isEqualTo(first);
+    }
+    var me = request(driver, "GET", "/users/me", null, 200);
+    assertThat(me.propertyNames()).containsExactlyInAnyOrder(OWNER);
+    assertThat(me.get("name").asString()).isEqualTo("Uncached");
+    var support = request(admin, "GET", "/admin" + path, null, 200);
+    assertThat(support.propertyNames()).containsExactlyInAnyOrder(ADMIN);
+    assertThat(support.get("name").asString()).isEqualTo("Uncached");
+    request(driver, "GET", "/admin" + path, null, 403);
+    var edit = json.readTree("{\"name\":\"Updated\"}");
+    request(passenger, "PUT", path, edit, 403);
+    request(admin, "PUT", path, edit, 403);
+    for (String field :
+        new String[] {
+          "salary", "roles", "licenseNumber", "cin", "verified", "status", "email", "password"
+        }) {
+      request(driver, "PUT", path, json.createObjectNode().put(field, "blocked"), 400);
+    }
+    var updated = request(driver, "PUT", path, edit, 200);
+    assertThat(updated.propertyNames()).containsExactlyInAnyOrder(OWNER);
+    awaitEviction(key);
+    assertThat(request(passenger, "GET", path, null, 200).get("name").asString())
+        .isEqualTo("Updated");
+    await().until(() -> cache.hasKey(key));
+    request(
+        admin, "PUT", "/admin" + path, json.readTree("{\"licenseNumber\":\"new-license\"}"), 200);
+    awaitEviction(key);
+    assertThat(request(admin, "GET", "/admin" + path, null, 200).get("licenseNumber").asString())
+        .isEqualTo("new-license");
+    request(driver, "GET", path, null, 200);
+    await().until(() -> cache.hasKey(key));
+    request(admin, "DELETE", path, null, 204);
+    awaitEviction(key);
+    request(passenger, "GET", path, null, 404);
+  }
 
-    users.update(id, UpdateUserRequestDto.builder().name("Updated").build());
+  @Test
+  void driverAccessCommitsOnlyWithPublication(@Autowired TransactionTemplate transaction) {
+    var id = persist(UserTestFactory.aPassenger()).getId();
+    transaction.executeWithoutResult(
+        status -> {
+          accounts.findById(id).orElseThrow().prepareForRidePublication("TEST-01");
+          status.setRollbackOnly();
+        });
+    var unchanged = accounts.findById(id).orElseThrow();
+    assertThat(unchanged.getRoles()).containsExactly(Role.ROLE_PASSENGER);
+    assertThat(unchanged.getLicenseNumber()).isNull();
+
+    transaction.executeWithoutResult(
+        status -> accounts.findById(id).orElseThrow().prepareForRidePublication("TEST-02"));
+    var driver = accounts.findById(id).orElseThrow();
+    assertThat(driver.getRoles()).containsExactlyInAnyOrder(Role.ROLE_DRIVER, Role.ROLE_PASSENGER);
+    assertThat(driver.getLicenseNumber()).isEqualTo("TEST-02");
+  }
+
+  @Test
+  void onlyOwnerCompletesProfileAndEvictsSummary() throws Exception {
+    User account = AuthTestFactory.anOAuth2User();
+    account.setId(null);
+    account.setBirthDate(java.time.LocalDate.of(2000, 1, 1));
+    account.setEmail("oauth@example.invalid");
+    account = accounts.save(account);
+    var path = "/users/" + account.getId();
+    var key = "public-users-v1::" + account.getId();
+    request(account, "GET", path, null, 200);
+    await().until(() -> cache.hasKey(key));
+    var body =
+        json.readTree(
+            """
+      {"cin":"73573573","phone":"12345678","birthDate":"1996-05-01","sex":"OTHER"}
+      """);
+    request(operatorApprovedAdmin(), "PUT", path + "/complete-profile", body, 403);
+    var completed = request(account, "PUT", path + "/complete-profile", body, 200);
+    assertThat(completed.propertyNames()).containsExactlyInAnyOrder(OWNER);
+    assertThat(completed.get("profileComplete").asBoolean()).isTrue();
+    awaitEviction(key);
+    request(account, "PUT", path + "/complete-profile", body, 400);
+  }
+
+  private void awaitEviction(String key) {
     await()
         .atMost(Duration.ofSeconds(5))
         .untilAsserted(() -> assertThat(cache.hasKey(key)).isFalse());
-    assertThat(users.findOne(id).name()).isEqualTo("Updated");
+  }
+
+  private JsonNode request(User caller, String method, String path, JsonNode body, int status)
+      throws Exception {
+    try (var client = HttpClient.newHttpClient()) {
+      return request(client, caller, method, path, body, status);
+    }
+  }
+
+  private JsonNode request(
+      HttpClient client, User caller, String method, String path, JsonNode body, int status)
+      throws Exception {
+    var builder =
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1" + path))
+            .timeout(Duration.ofSeconds(10))
+            .header("Content-Type", "application/json")
+            .method(
+                method,
+                body == null
+                    ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(body.toString()));
+    if (caller != null) builder.header("Authorization", "Bearer " + session(caller));
+    var response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    assertThat(response.statusCode()).as("%s %s", method, path).isEqualTo(status);
+    return status == 204 ? null : json.readTree(response.body());
   }
 }

@@ -55,7 +55,6 @@ class AuthServiceTest {
   @Nested
   @DisplayName("register()")
   class RegisterTests {
-
     @Test
     @DisplayName("should register successfully and send verification email")
     void shouldRegisterSuccessfully() {
@@ -105,7 +104,8 @@ class AuthServiceTest {
       // Act + Assert
       assertThatThrownBy(() -> authService.register(request))
           .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining(request.email());
+          .hasMessageContaining("Email already registered")
+          .hasMessageNotContaining(request.email());
 
       // Fail fast — CIN check should never run
       verify(userRepository, never()).existsByCin(any());
@@ -124,7 +124,8 @@ class AuthServiceTest {
       // Act + Assert
       assertThatThrownBy(() -> authService.register(request))
           .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining(request.cin());
+          .hasMessageContaining("CIN already registered")
+          .hasMessageNotContaining(request.cin());
 
       verify(userRepository, never()).save(any());
       verify(emailQueuePort, never()).enqueue(any());
@@ -385,7 +386,7 @@ class AuthServiceTest {
       // Arrange
       User user = aLocalUser();
       RefreshToken activeToken = anActiveRefreshToken(user);
-      TokenClaims claims = TokenClaims.ofRefreshToken(LOCAL_USER_ID, TOKEN_ID);
+      TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
@@ -455,7 +456,7 @@ class AuthServiceTest {
       // Arrange
       User user = aLocalUser();
       RefreshToken revokedToken = aRevokedRefreshToken(user);
-      TokenClaims claims = TokenClaims.ofRefreshToken(LOCAL_USER_ID, TOKEN_ID);
+      TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
@@ -489,7 +490,7 @@ class AuthServiceTest {
       RefreshToken activeToken = anActiveRefreshToken(user);
       // activeToken.tokenHash = TOKEN_HASH ("aaa...64 chars")
 
-      TokenClaims claims = TokenClaims.ofRefreshToken(LOCAL_USER_ID, TOKEN_ID);
+      TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
@@ -511,7 +512,7 @@ class AuthServiceTest {
     @DisplayName("should reject when token not found in DB")
     void shouldThrowWhenTokenNotInDatabase() {
       // Arrange
-      TokenClaims claims = TokenClaims.ofRefreshToken(LOCAL_USER_ID, TOKEN_ID);
+      TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
           .thenReturn(Optional.empty());
@@ -531,7 +532,7 @@ class AuthServiceTest {
       // Arrange
       User suspended = aSuspendedUser();
       RefreshToken activeToken = anActiveRefreshToken(suspended);
-      TokenClaims claims = TokenClaims.ofRefreshToken(LOCAL_USER_ID, TOKEN_ID);
+      TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))

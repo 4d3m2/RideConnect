@@ -18,7 +18,8 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 ### Implemented
 
 * Backend authentication and authorization
-* Local user registration/login
+* Passenger-only signup and sign-in. [Administrator access](LOCAL_DEVELOPMENT.md#administrator-access) requires an operator on the database server.
+* [Account views](backend/src/main/java/com/example/RideConnect/docs/users.md) separate public summaries, owner profiles and admin support.
 * Email verification flow
 * Password reset flow
 * Google OAuth2 sign-in when configured. GitHub login is unavailable.
@@ -31,7 +32,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 
 ### Not yet implemented
 
-* Trip publishing, search, and booking
+* Trip publishing, search, and booking. First publication will request a driving license and add driver access within the publishing transaction.
 * Driver/passenger trip lifecycle management
 * Payment or messaging integration
 * Full admin oversight features beyond auth

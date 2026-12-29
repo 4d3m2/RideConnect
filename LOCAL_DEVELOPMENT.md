@@ -97,6 +97,40 @@ Bare `./mvnw spring-boot:run` does not load the root `.env`. A missing `MAIL_HOS
 
 For deployment supply separate runtime variables or an external Spring configuration. Provide `SPRING_DATASOURCE_URL`, database username and password, `REDIS_HOST`, port and password, both JWT keys, SMTP and Google settings, `FRONTEND_URL` and `REDIRECT_URI` as referenced in the YAML. The launcher, local profile, generated file and example credentials are for development only. Keep tests isolated from all private settings and real delivery.
 
+## Administrator access
+
+All signups start as passengers. There is no default administrator. Ask the intended administrator to register, verify their email and complete their profile. Independently confirm their identity and account UUID. Never ask for their password. A web login cannot promote anyone.
+
+Use the [operator script](scripts/admin/admin-access.sql) on the PostgreSQL host with a designated operator login over a Unix socket or loopback. Select the intended database and login through protected PostgreSQL client settings. Check the connection before proceeding. Do not pass secrets in command arguments or paste private query results into reviews.
+
+```sh
+psql -X -c 'select current_database(), session_user, inet_client_addr()'
+psql -X -f scripts/admin/admin-access.sql
+```
+
+Enter the UUID and type exactly `GRANT` or `REVOKE`. Apply access changes while sign-ins and refreshes are quiescent until A2 verifies concurrent issuance. Grants require active, verified, complete accounts. Revocation also works on inactive accounts. Duplicate grants, missing grants on revoke, unknown accounts and invalid actions fail and roll back. Each successful change invalidates existing sessions and unused reset links. Sign in again. Revocation preserves the historical grant. A new grant requires a new explicit decision.
+
+### Review and deployment
+
+V2 starts with zero grants. Review historical assignments separately and approve only known operators. These queries are read-only. Keep results private.
+
+```sql
+SELECT user_id FROM user_roles WHERE role = 'ROLE_ADMIN';
+SELECT user_id, granted_at, granted_by, revoked_at, revoked_by
+FROM admin_grants ORDER BY granted_at DESC;
+```
+
+For a deployment, run migrations separately using the schema owner, then disable startup migrations for the restricted web process with `SPRING_FLYWAY_ENABLED=false`. Use a separate non-owner runtime login without superuser, schema creation, role management or operator membership. Grant only needed application data access. In particular, grant only SELECT on admin_grants. For example, after creating the runtime login, the schema owner can apply the following using the site's actual role name.
+
+```sql
+GRANT USAGE ON SCHEMA public TO rideconnect_web;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_roles, refresh_tokens, password_reset_tokens TO rideconnect_web;
+REVOKE ALL ON admin_grants FROM rideconnect_web;
+GRANT SELECT ON admin_grants TO rideconnect_web;
+```
+
+Verify effective privileges including inherited roles. Restrict database and console access to authorized hosts and use individual, MFA-protected operator accounts. The SQL script checks the database connection address. This does not authenticate the human or prevent a privileged database owner from writing directly. The single development database login is unsuitable for this separation. See [ADR 0003](docs/engineering/adr/0003-account-access.md).
+
 ## Preview trips on master
 
 The original workstation has ignored files `backend/src/main/resources/secrets.properties` and `frontend/.env`. Keep them private. Spring requires the properties file even for the test profile. The frontend uses `NEXT_PUBLIC_API_URL=http://localhost:8080` and `NEXT_PUBLIC_OAUTH_URL=http://localhost:8080`.

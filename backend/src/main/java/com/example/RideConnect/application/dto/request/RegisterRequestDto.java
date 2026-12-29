@@ -1,11 +1,8 @@
 package com.example.RideConnect.application.dto.request;
 
-import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.Sex;
 import jakarta.validation.constraints.*;
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Set;
 import lombok.Builder;
 
 @Builder
@@ -29,9 +26,5 @@ public record RegisterRequestDto(
             regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).*$",
             message = "Password must contain uppercase, lowercase, and a digit")
         String password,
-    @NotEmpty(message = "At least one role must be assigned") Set<Role> roles,
-
-    // Role-specific — domain validates presence based on role
-    @Size(max = 50) String licenseNumber,
-    @DecimalMin(value = "0.0", inclusive = false) BigDecimal salary,
-    String photo) {}
+    @Size(max = 500) String photo)
+    implements AccountWrite {}

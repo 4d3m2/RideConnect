@@ -147,16 +147,6 @@ public class User {
     }
   }
 
-  public void validateAdmin() {
-    if (!this.roles.contains(Role.ROLE_ADMIN)) {
-      throw new IllegalStateException(
-          ErrorMessages.PERMESSION.NON_ADMIN_VALIDATION(this.roles.toString()));
-    }
-    if (this.salary == null || this.salary.compareTo(BigDecimal.ZERO) <= 0) {
-      throw new IllegalStateException(ErrorMessages.VALIDATION.INVALID_SALARY(this.id));
-    }
-  }
-
   public void validate() {
     // validate user role(s)
     if (this.roles == null || this.roles.isEmpty()) {
@@ -176,12 +166,27 @@ public class User {
     }
 
     if (this.roles.contains(Role.ROLE_DRIVER)) validateDriver();
-
-    if (this.roles.contains(Role.ROLE_ADMIN)) validateAdmin();
   }
 
   public boolean isActive() {
     return this.status == UserStatus.ACTIVE && this.verified;
+  }
+
+  /**
+   * Called only inside the ride publication transaction. Existing licenses cannot be replaced here.
+   */
+  public void prepareForRidePublication(String license) {
+    if (!isActive() || !profileComplete) {
+      throw new IllegalStateException("Complete and verify your account before publishing");
+    }
+    if (canAcceptRides()) return;
+    if (license == null || license.isBlank() || license.length() > 50) {
+      throw new IllegalStateException(
+          "A driving license number of up to 50 characters is required");
+    }
+    licenseNumber = license.strip();
+    roles = new HashSet<>(roles);
+    roles.add(Role.ROLE_DRIVER);
   }
 
   public boolean canAcceptRides() {

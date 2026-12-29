@@ -1,12 +1,15 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { RegisterForm } from '@/components/auth/RegisterForm';
+import { DriverLicensePrompt } from '@/components/auth/DriverLicensePrompt';
 import DashboardPage from '@/app/dashboard/page';
 import ResetPasswordPage from '@/app/(auth)/reset-password/page';
 import { OAuthButtons } from '@/components/auth/OAuthButtons';
@@ -28,8 +31,9 @@ vi.mock('@/lib/api/auth', () => ({
       lastname: 'User',
       birthDate: null,
       photo: null,
-      roles: [],
+      profileComplete: true,
     }),
+    register: vi.fn(),
     requestPasswordReset: vi.fn(),
     resetPassword: vi.fn(),
   },
@@ -84,6 +88,9 @@ it.each([
 it('falls back to initials and N/A for a null photo and birth date', async () => {
   render(<DashboardPage />, { wrapper: AuthProvider });
   expect(await screen.findByText('SU')).toBeTruthy();
+  expect(
+    screen.queryByText(/account type|salary|license|roles|passenger|driver/i),
+  ).toBeNull();
   expect(screen.getByText('Birth Date').nextElementSibling?.textContent).toBe(
     'N/A',
   );
@@ -113,4 +120,60 @@ it('rejects a missing token before rendering the password form', () => {
   render(<ResetPasswordPage />);
   expect(screen.getByText('Invalid reset token')).toBeTruthy();
   expect(authApi.resetPassword).not.toHaveBeenCalled();
+});
+
+it('submits registration without role or license fields', async () => {
+  vi.mocked(authApi.register).mockResolvedValue({ message: 'Check mail' });
+  render(<RegisterForm />, { wrapper: AuthProvider });
+  const button = await screen.findByRole('button', { name: 'Create Account' });
+  await waitFor(() => expect(button.textContent).toContain('Create Account'));
+  expect(screen.queryByText(/roles|passenger|driver|license/i)).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+
+  const fields = {
+    'First Name': 'Sample',
+    'Last Name': 'User',
+    'Birth Date': '1990-01-01',
+    CIN: '12345678',
+    Address: 'Example',
+    Email: 'sample@example.invalid',
+    'Phone Number': '12345678',
+    Password: 'Synthetic1!',
+    'Confirm Password': 'Synthetic1!',
+  };
+  for (const [label, value] of Object.entries(fields)) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(authApi.register).toHaveBeenCalledWith({
+      name: 'Sample',
+      lastname: 'User',
+      birthDate: '1990-01-01',
+      sex: 'MALE',
+      cin: '12345678',
+      address: 'Example',
+      email: 'sample@example.invalid',
+      phone: '12345678',
+      password: 'Synthetic1!',
+      photo: '',
+    }),
+  );
+});
+
+it('requests a license only at publication and lets the user cancel or retry', async () => {
+  const publish = vi.fn().mockRejectedValueOnce(new Error('offline'));
+  const cancel = vi.fn();
+  render(<DriverLicensePrompt onPublish={publish} onCancel={cancel} />);
+  const input = screen.getByLabelText('Driving license number');
+  const submit = screen.getByRole('button', { name: 'Publish ride' });
+  fireEvent.change(input, { target: { value: '  ' } });
+  fireEvent.click(submit);
+  expect(publish).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: ' TEST-01 ' } });
+  fireEvent.click(submit);
+  expect(await screen.findByText(/could not publish/i)).toBeTruthy();
+  expect(publish).toHaveBeenCalledWith('TEST-01');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(cancel).toHaveBeenCalledOnce();
 });

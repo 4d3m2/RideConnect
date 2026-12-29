@@ -22,7 +22,7 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 **2026-12-22.** [C1–C4 verified](phase-2.md) on [PR #8](https://github.com/4d3m2/RideConnect/pull/8). C5 enabled squash-only PR merges, PR-title defaults and automatic merged-branch cleanup. The remaining enforcement has a recorded plan exception. Private branch protection and rulesets returned 403. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement) until enforcement is available.
 
-**C3 follow-up.** The post-merge push failed on an immediate Redis eviction assertion. [PR #9](https://github.com/4d3m2/RideConnect/pull/9) verifies eventual writes and eviction with a five-second bound. The [startup follow-up](phase-2.md#local-startup-follow-up--2026-12-22) verified local registration through Mailpit and a loopback Google callback. The maintainer confirmed external inbox delivery and Google sign-in. Check the main push after integration. Brief stale reads remain possible with the current asynchronous cache writer.
+**C3 follow-up.** The post-merge push failed on an immediate Redis eviction assertion. [PR #9](https://github.com/4d3m2/RideConnect/pull/9) verifies eventual writes and eviction with a five-second bound. The [startup follow-up](phase-2.md#local-startup-follow-up--2026-12-22) verified local registration through Mailpit and a loopback Google callback. The maintainer confirmed external inbox delivery and Google sign-in. [Main push CI passed](https://github.com/4d3m2/RideConnect/actions/runs/51186810565) after integration. Brief stale reads remain possible with the current asynchronous cache writer.
 
 **Follow-up.** Triage inherited OSV advisories in a dedicated dependency update. CI reports existing findings and blocks new manifest/package/advisory combinations.
 
@@ -37,11 +37,13 @@ Use [HANDOFF.md](HANDOFF.md) for the current starting point and [Phase 0](phase-
 
 ## Phase 3 · Account integrity and architecture
 
-- [ ] **A1 · P0** Restrict signup to approved roles. Separate admin creation and updates from self-service. Define public, owner and admin fields. Verify permissions and response shape through HTTP and cache-hit tests for each audience.
-- [ ] **A2 · P0 · after A1** Prove session rotation and revocation against committed PostgreSQL state, including simultaneous refresh and password changes. Unify token issuance. Document and test CSRF, cookie, origin, trusted proxy and Redis outage policies.
+- [x] **A1 · P0** Start every signup as a passenger. Keep roles off client contracts. Restrict admin access changes to server operators and separate support from self-service. Verify public, owner and admin fields through HTTP and cache-hit tests. [Evidence and PR state](phase-3.md) · [ADR 0003](adr/0003-account-access.md)
+- [ ] **A2 · P0 · after A1** Prove session rotation and revocation against committed PostgreSQL state, including simultaneous refresh, password changes and administrator grants or revocations. Unify token issuance. Document and test CSRF, cookie, origin, trusted proxy and Redis outage policies.
 - [ ] **A3 · P1** Decide delivery guarantees in an ADR. Verify no mail after rollback, recovery from backend and worker interruption, retry limits, dead lettering and replay with synthetic mail. Minimize retention of job data.
 - [ ] **A4 · P1** Introduce enforceable module boundaries, typed errors, versioned API contracts, migration conventions and architecture tests. Migrate one capability as an example. Record remaining exceptions.
 - [ ] **A5 · P1 · after A1–A2** Align provider UI, session refresh and profile contracts. Remove unused dependencies after verification. Establish component tests and a Playwright sign-in journey. Include failure and accessibility states.
+
+**Before release.** Verify separate operator and runtime database permissions, privileged account MFA and recovery controls. Keep the [first-publication rule](adr/0003-account-access.md) for R2 and R5. Request a driving license only on attempted publication and persist driver access alongside passenger access in the same successful transaction.
 
 **Exit.** No known unresolved account release blockers. The account example, browser checks and failure tests provide a template for ride features.
 

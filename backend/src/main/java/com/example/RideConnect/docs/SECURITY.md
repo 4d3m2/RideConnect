@@ -6,7 +6,7 @@ This module implements authentication and authorization for RideConnect, includi
 
 - JWT-based access and refresh tokens
 - Cookie-based token transport for browser clients
-- OAuth2 social login (Google/GitHub)
+- OAuth2 social login (Google)
 - Spring Security configuration and custom authentication handling
 - UserDetails integration for Spring Security
 - Role-based authorization and method-level security
@@ -33,11 +33,11 @@ The security filter chain allows public access to:
 - `POST /api/v1/auth/reset-password`
 - `/oauth2/**`
 - `/login/oauth2/**`
-- `POST /api/v1/users`
 
-All other requests require authentication.
 
-Session management is stateless, and JWT verification is performed on every request using `JwtAuthFilter`.
+POST /api/v1/users is denied to everyone. All other account requests require authentication. See the [account contract](users.md).
+
+The security context is request-scoped. JwtAuthFilter verifies the access cookie or bearer token and checks the current session and active account in PostgreSQL. A revoked session or inactive account gets 401.
 
 ## JWT design
 
@@ -47,11 +47,8 @@ Session management is stateless, and JWT verification is performed on every requ
 - Short-lived: `app.jwt.access-token-ttl`
 - Payload contains:
   - `sub` = userId
-  - `email`
-  - `roles`
   - `tokenId`
-  - `profileComplete`
-- Used to authenticate requests and populate `AuthenticatedUser`
+- Issued-at and expiry timestamps bound the lifetime. The server loads permissions and profile state from PostgreSQL.
 
 ### Refresh tokens
 
@@ -95,7 +92,7 @@ Refresh tokens are only sent to the refresh endpoint by the browser because of t
 
 ## OAuth2 flow
 
-The application supports OAuth2 social login via configured providers such as Google and GitHub.
+The application supports OAuth2 social login via Google when configured.
 
 ### Provider handling
 
@@ -106,7 +103,7 @@ The application supports OAuth2 social login via configured providers such as Go
 - New OAuth2 users are created as:
   - `status = ACTIVE`
   - `verified = true`
-  - `authProvider = GOOGLE` or `GITHUB`
+  - `authProvider = GOOGLE`
   - `password = null`
   - default role: `ROLE_PASSENGER`
   - synthetic placeholder `cin`
@@ -121,7 +118,7 @@ The application supports OAuth2 social login via configured providers such as Go
 Method-level authorization is enabled with `@EnableMethodSecurity`.
 
 - `@PreAuthorize("isAuthenticated()")` protects authenticated-only endpoints
-- `@PreAuthorize("hasAuthority('ROLE_ADMIN')")` protects admin-only actions
+- `UserSecurity.isAdmin(authentication)` requires a current V2 administrator grant and a matching live session. A legacy role entry never qualifies. Only the [server operator procedure](../../../../../../../../LOCAL_DEVELOPMENT.md#administrator-access) changes grants.
 - Owner-sensitive endpoints use `UserSecurity.isOwner(authentication, #id)`
 
 ## Authentication provider

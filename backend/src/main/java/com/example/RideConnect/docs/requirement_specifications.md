@@ -2,7 +2,7 @@
 ## 1. System Overview
 
 ### 1.1 Purpose
-A ride-sharing platform where drivers publish trips and passengers browse and request reservations. Trip creation is controlled by drivers.
+A ride-sharing platform where drivers publish trips and passengers browse and request reservations. First publication prompts for a driving license.
 
 ### 1.2 Objectives
 - Enable efficient matching between drivers and passengers
@@ -30,7 +30,7 @@ Searches trips and requests bookings.
 Creates trips and manages bookings.
 
 ### 3.3 Administrator
-Oversees moderation, system integrity, and enforcement.
+Oversees moderation, system integrity, and enforcement. Only authorized server operators may grant or revoke this access.
 
 ---
 
@@ -39,11 +39,8 @@ Oversees moderation, system integrity, and enforcement.
 ### 4.1 User Registration & Authentication
 
 #### 4.1.1 Registration
-- Users must provide:
-    - Name
-    - Email
-    - Password
-- Email verification is required
+- New local and Google accounts start as passengers. Follow the [account contract](users.md) for profile and verification requirements.
+- Users cannot view or select roles. Administration requires explicit server approval.
 
 #### 4.1.2 Authentication
 - Login/logout supported
@@ -58,7 +55,9 @@ Oversees moderation, system integrity, and enforcement.
 ### 4.2 Driver Functionality
 
 #### 4.2.1 Trip Creation
-Drivers must define:
+On a first publish attempt, ask for a driving license if missing. Save it and add driver access alongside passenger access only when publication commits. A failed or cancelled publication leaves the account unchanged. Never display the license publicly.
+
+Drivers must define the following fields.
 - Origin and destination
 - Vehicle details
 - Departure date/time
@@ -216,7 +215,7 @@ The following operations must be **atomic and race-condition safe**:
 
 ### 6.1 User Data
 - Identity, authentication
-- Role(s)
+- Internal ride permissions and separately audited operator grants
 - Session and security metadata
 
 ### 6.2 Trip Data

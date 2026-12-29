@@ -2,6 +2,8 @@ package com.example.RideConnect;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.RideConnect.application.port.UserRepository;
+import com.example.RideConnect.domain.enums.Role;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.CookieManager;
@@ -14,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -29,6 +32,7 @@ import org.springframework.web.util.UriComponentsBuilder;
     properties = "server.address=127.0.0.1")
 class GoogleLoginIT {
   private static HttpServer provider;
+  @Autowired UserRepository accounts;
 
   @DynamicPropertySource
   static void localProvider(DynamicPropertyRegistry settings) throws IOException {
@@ -88,6 +92,8 @@ class GoogleLoginIT {
       assertThat(callback.statusCode()).isEqualTo(302);
       assertThat(callback.headers().firstValue("Location"))
           .contains("https://example.invalid/oauth2/callback?oauth2=success");
+      var account = accounts.findByEmail("sample@example.invalid").orElseThrow();
+      assertThat(account.getRoles()).containsExactly(Role.ROLE_PASSENGER);
       var cookies = callback.headers().allValues("Set-Cookie");
       for (String name : new String[] {"accessToken", "refreshToken"}) {
         assertThat(

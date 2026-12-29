@@ -3,8 +3,7 @@ package com.example.RideConnect.infrastructure.persistence;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
-import com.example.RideConnect.domain.enums.Role;
-import java.util.List;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +43,11 @@ public class JpaUserRepository implements UserRepository {
     springDataRepo.deleteById(id);
   }
 
+  @Override
+  public Optional<User> findSessionUser(UUID userId, String tokenId) {
+    return springDataRepo.findSessionUser(userId, tokenId, LocalDateTime.now());
+  }
+
   // Read Operations
   @Override
   public Optional<User> findById(UUID id) {
@@ -63,11 +67,6 @@ public class JpaUserRepository implements UserRepository {
   @Override
   public Page<User> findAll(Pageable pageable) {
     return springDataRepo.findAll(pageable);
-  }
-
-  @Override
-  public List<User> findAllByRole(Role role) {
-    return springDataRepo.findAllByRolesContaining(role);
   }
 
   // Existence checks

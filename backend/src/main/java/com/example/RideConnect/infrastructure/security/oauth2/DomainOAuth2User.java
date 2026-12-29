@@ -1,6 +1,7 @@
 package com.example.RideConnect.infrastructure.security.oauth2;
 
 import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.domain.enums.Role;
 import java.util.Collection;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -45,15 +46,8 @@ public class DomainOAuth2User implements OAuth2User {
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
-    /*
-     * Use our domain user's roles for authorities —
-     * not Spring's default OAuth2 authority (ROLE_USER).
-     *
-     * This ensures @PreAuthorize works correctly for OAuth2 users
-     * using the same ROLE_PASSENGER, ROLE_DRIVER, ROLE_ADMIN
-     * authority strings as credential-authenticated users.
-     */
     return domainUser.getRoles().stream()
+        .filter(role -> role != Role.ROLE_ADMIN)
         .map(role -> new SimpleGrantedAuthority(role.name()))
         .collect(Collectors.toSet());
   }

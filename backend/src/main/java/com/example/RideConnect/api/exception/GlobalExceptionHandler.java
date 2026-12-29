@@ -75,7 +75,9 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleUnreadableMessage(
       HttpMessageNotReadableException ex, HttpServletRequest request) {
 
-    log.warn(LogMessages.HANDLER.UNREADABLE_BODY(request.getRequestURI(), ex.getMessage()));
+    log.warn(
+        LogMessages.HANDLER.UNREADABLE_BODY(
+            request.getRequestURI(), "Invalid JSON or unsupported field"));
 
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(

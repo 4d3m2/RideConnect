@@ -1,8 +1,6 @@
 package com.example.RideConnect.infrastructure.security.jwt;
 
-import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.domain.entity.User;
-import com.example.RideConnect.domain.enums.Role;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
@@ -10,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
-import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,9 +16,9 @@ import org.springframework.stereotype.Service;
 /**
  * JwtService — the cryptographic core of the auth system.
  *
- * <p>Responsibilities: Generate access tokens (short-lived, carries identity + roles) Generate
- * refresh tokens (long-lived, minimal claims) Verify token signatures and expiration Extract typed
- * claims from verified tokens Hash tokens for safe DB storage (SHA-256)
+ * <p>Responsibilities: Generate access tokens (short-lived, session identifiers) Generate refresh
+ * tokens (long-lived, minimal claims) Verify token signatures and expiration Extract typed claims
+ * from verified tokens Hash tokens for safe DB storage (SHA-256)
  */
 @Slf4j
 @Service
@@ -30,37 +27,13 @@ public class JwtService {
 
   private final JwtProperties jwtProperties;
 
-  // TOKEN GENERATION
-
-  /**
-   * Generates a signed access token for the given user.
-   *
-   * <p>Access token payload: { "sub": "550e8400-...", ← userId (standard JWT claim) "email":
-   * "john@example.com", ← for UserDetails loading "roles": ["ROLE_DRIVER"], ← for authorization
-   * checks "tokenId": "a3f8c2d1-...", ← links to refresh token family "iat": 1714000000, ← issued
-   * at (auto by JJWT) "exp": 1714000900 ← expires at (iat + ttl) }
-   *
-   * <p>WHY include email in the access token? JwtAuthFilter needs to load UserDetails to populate
-   * SecurityContext. Loading by email is one DB call. Without email in the token, we'd load by
-   * userId — also one DB call, but email is the natural identity key in our system and avoids UUID
-   * → email lookup.
-   *
-   * <p>WHY include roles? @PreAuthorize checks happen on every request. If roles weren't in the
-   * token, every request would require a DB call to load the user's current roles. With roles in
-   * the token: Zero DB calls for authorization on every API request.
-   */
   public String generateAccessToken(User user, String tokenId) {
     Date now = new Date();
     Date expiry = new Date(now.getTime() + jwtProperties.getAccessTokenTtl());
 
-    List<String> roleNames = user.getRoles().stream().map(Role::name).collect(Collectors.toList());
-
     return Jwts.builder()
         .subject(user.getId().toString())
-        .claim("email", user.getEmail())
-        .claim("roles", roleNames)
         .claim("tokenId", tokenId)
-        .claim("profileComplete", user.isProfileComplete())
         .issuedAt(now)
         .expiration(expiry)
         .signWith(getAccessSigningKey())
@@ -120,7 +93,7 @@ public class JwtService {
    */
   public TokenClaims verifyAccessToken(String token) {
     Claims claims = parseClaims(token, getAccessSigningKey());
-    return extractAccessClaims(claims);
+    return extractClaims(claims);
   }
 
   /**
@@ -134,40 +107,7 @@ public class JwtService {
    */
   public TokenClaims verifyRefreshToken(String token) {
     Claims claims = parseClaims(token, getRefreshSigningKey());
-    return extractRefreshClaims(claims);
-  }
-
-  /**
-   * Extracts claims from an access token WITHOUT verifying signature.
-   *
-   * <p>WHY would we ever skip verification?
-   *
-   * <p>In JwtAuthFilter, we verify first and only parse if valid. This method is for cases where
-   * you have a token that you KNOW is valid (e.g., you just verified it) but need to re-parse
-   * claims without a second verification round trip.
-   *
-   * <p>CAUTION:!! NEVER use this on untrusted tokens. Always verify first. Clearly named to prevent
-   * accidental misuse.
-   */
-  public TokenClaims extractClaimsWithoutVerification(String token) {
-    /*
-     * parseSignedClaims() with a key = verify + parse (normal path)
-     * UnsecuredHandler approach = parse without verification
-     *
-     * We use the JwtParserBuilder without a key for this purpose.
-     * In JJWT 0.12.x, use the unsecuredJwts() approach:
-     */
-    Claims claims =
-        Jwts.parser()
-            .unsecured()
-            .build()
-            .parseUnsecuredClaims(
-                // Strip signature for unsigned parsing
-                // Access: header.payload.signature → header.payload.
-                token.substring(0, token.lastIndexOf('.') + 1))
-            .getPayload();
-
-    return extractAccessClaims(claims);
+    return extractClaims(claims);
   }
 
   // TOKEN HASHING
@@ -240,57 +180,10 @@ public class JwtService {
      */
   }
 
-  /**
-   * Extracts strongly-typed access token claims from raw Claims map.
-   *
-   * <p>All type conversion happens here — nowhere else. Consumers of TokenClaims get clean typed
-   * values.
-   */
-  @SuppressWarnings("unchecked")
-  private TokenClaims extractAccessClaims(Claims claims) {
+  private TokenClaims extractClaims(Claims claims) {
     UUID userId = UUID.fromString(claims.getSubject());
     String tokenId = claims.get("tokenId", String.class);
-    String email = claims.get("email", String.class);
-
-    /*
-     * Roles are stored as List<String> in the JWT payload.
-     * JJWT deserializes JSON arrays as List<String>.
-     * We convert back to Set<Role> here.
-     *
-     * Defensive: unknown role values are silently dropped
-     * rather than crashing the request. An unrecognized role
-     * in a token is suspicious — log it but don't crash.
-     */
-    List<String> roleStrings = (List<String>) claims.get("roles");
-    Set<Role> roles =
-        roleStrings == null
-            ? Set.of()
-            : roleStrings.stream()
-                .map(
-                    roleName -> {
-                      try {
-                        return Role.valueOf(roleName);
-                      } catch (IllegalArgumentException ex) {
-                        log.warn(LogMessages.JWT.UNKNOWN_ROLE(roleName));
-                        return null;
-                      }
-                    })
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-
-    Boolean profileComplete = claims.get("profileComplete", Boolean.class);
-    // Default to true for safety - claim shouldn't lock out existing users
-    // e.g. tokens issued before this clam was added
-    boolean isProfileComplete = profileComplete != null ? profileComplete : true;
-
-    return TokenClaims.ofAccessToken(userId, tokenId, email, roles, isProfileComplete);
-  }
-
-  /** Extracts minimal refresh token claims. Only userId and tokenId — no email, no roles. */
-  private TokenClaims extractRefreshClaims(Claims claims) {
-    UUID userId = UUID.fromString(claims.getSubject());
-    String tokenId = claims.get("tokenId", String.class);
-    return TokenClaims.ofRefreshToken(userId, tokenId);
+    return new TokenClaims(userId, tokenId);
   }
 
   /**

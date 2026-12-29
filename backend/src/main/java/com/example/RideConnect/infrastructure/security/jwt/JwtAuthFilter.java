@@ -1,6 +1,7 @@
 package com.example.RideConnect.infrastructure.security.jwt;
 
 import com.example.RideConnect.api.exception.ErrorResponse;
+import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.common.logging.ErrorMessages;
 import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.infrastructure.security.CookieService;
@@ -59,6 +60,7 @@ import tools.jackson.databind.ObjectMapper;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
   private final JwtService jwtService;
+  private final UserRepository accounts;
   private final ObjectMapper objectMapper;
   private final CookieService cookieService;
   /*
@@ -158,32 +160,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
       return;
     }
 
-    // ── Step 5: Build AuthenticatedUser from claims ────────────
-    AuthenticatedUser principal = AuthenticatedUser.from(claims);
-    /*
-     * This is the zero-DB-call principal.
-     * All data comes from the verified JWT claims:
-     *   userId, email, roles, tokenId
-     *
-     * No UserDetailsService call. No DB round trip.
-     * The JWT IS the source of truth for this request.
-     */
+    // Permissions stay on the server. A revoked session cannot inherit an admin grant.
+    var account = accounts.findSessionUser(claims.userId(), claims.tokenId());
+    if (account.isEmpty() || !account.get().isActive()) {
+      writeUnauthorizedResponse(response, request, ErrorMessages.AUTH.INVALID_ACCESS_TOKEN());
+      return;
+    }
+    AuthenticatedUser principal = AuthenticatedUser.from(account.get(), claims.tokenId());
 
     // ── Step 6: Build Spring Security's Authentication token ───
     UsernamePasswordAuthenticationToken authentication =
         new UsernamePasswordAuthenticationToken(
             principal, // ← principal: accessible via @AuthenticationPrincipal
             null, // ← credentials: null — JWT already verified
-            principal.getAuthorities()
-            /*
-             * Authorities are passed here explicitly.
-             * This is what @PreAuthorize("hasAuthority('ROLE_ADMIN')") checks.
-             *
-             * The three-arg constructor marks the Authentication as
-             * "authenticated = true". The two-arg constructor leaves
-             * it as unauthenticated. Always use three args here.
-             */
-            );
+            principal.getAuthorities());
 
     authentication.setDetails(
         new WebAuthenticationDetailsSource().buildDetails(request)

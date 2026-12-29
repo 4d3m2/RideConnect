@@ -2,8 +2,6 @@ package com.example.RideConnect.application.port;
 
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
-import com.example.RideConnect.domain.enums.Role;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -22,13 +20,13 @@ public interface UserRepository {
   // Read Operations
   Optional<User> findById(UUID id);
 
+  Optional<User> findSessionUser(UUID userId, String tokenId);
+
   Optional<User> findByEmail(String email);
 
   Optional<User> findByCin(String cin);
 
   Page<User> findAll(Pageable page);
-
-  List<User> findAllByRole(Role role);
 
   // Existence check
   boolean existsByEmail(String email);
