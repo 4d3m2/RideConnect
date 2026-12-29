@@ -45,3 +45,6 @@ frontend/coverage/
 
 /.env
 /.env.local
+
+frontend/test-results/
+frontend/playwright-report/

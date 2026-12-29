@@ -1,12 +1,12 @@
 package com.example.RideConnect.infrastructure.security.oauth2;
 
-import com.example.RideConnect.common.logging.LogMessages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -37,50 +37,17 @@ public class OAuth2FailureHandler extends SimpleUrlAuthenticationFailureHandler 
       HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
       throws IOException {
 
-    String errorMessage = "oauth2_failed";
-    String errorDetail = exception.getMessage();
-
-    /*
-     * Parse structured error codes from OAuth2UserService.
-     *
-     * We embedded information in the exception message:
-     *   "email_conflict:LOCAL"   → email registered as LOCAL
-     *   "email_conflict:GITHUB"  → email registered via GITHUB
-     *   "validation_failed:..."  → domain validation error
-     *
-     * Extract these and redirect with meaningful error params.
-     */
-    if (errorDetail != null) {
-      if (errorDetail.startsWith("email_conflict:")) {
-        String existingProvider = errorDetail.split(":")[1];
-        errorMessage = "email_conflict";
-        errorDetail = existingProvider;
-        log.warn(LogMessages.OAUTH2.FAILURE_EMAIL_CONFLICT(existingProvider));
-      } else if (errorDetail.startsWith("validation_failed:")) {
-        errorMessage = "validation_failed";
-        log.warn(LogMessages.OAUTH2.FAILURE_VALIDATION_FAILED());
-      } else {
-        log.warn(LogMessages.OAUTH2.FAILURE_REASON(errorDetail));
-      }
-    }
-
+    String errorMessage =
+        exception instanceof OAuth2AuthenticationException oauth
+                && "email_conflict".equals(oauth.getError().getErrorCode())
+            ? "email_conflict"
+            : "oauth2_failed";
+    log.warn("OAuth sign-in rejected");
     String redirectUrl =
         UriComponentsBuilder.fromUriString(frontendRedirectUri)
             .queryParam("error", errorMessage)
-            .queryParam("detail", errorDetail)
             .build()
             .toUriString();
-
-    /*
-     * Example redirect for email conflict:
-     * http://localhost:3000/oauth2/callback
-     *   ?error=email_conflict
-     *   &detail=LOCAL
-     *
-     * Frontend can show:
-     * "This email is already registered with a password.
-     *  Please log in with your email and password."
-     */
 
     getRedirectStrategy().sendRedirect(request, response, redirectUrl);
   }

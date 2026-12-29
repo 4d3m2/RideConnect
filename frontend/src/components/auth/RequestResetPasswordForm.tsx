@@ -86,8 +86,8 @@ export function RequestResetForm({
         'If an account exists for that email, you will receive a password reset link shortly.',
       );
       onSuccess?.();
-    } catch (err) {
-      console.error('[RequestResetForm] Error:', err);
+    } catch {
+      // The form displays the authentication error.
       // Error is already set in context
     } finally {
       setIsSubmitting(false);

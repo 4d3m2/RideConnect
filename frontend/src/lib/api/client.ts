@@ -3,7 +3,11 @@ import axios, {
   AxiosError,
   InternalAxiosRequestConfig,
 } from 'axios';
-import { API_BASE_URL, AUTH_ENDPOINTS } from '@/lib/constants/auth';
+import {
+  API_BASE_URL,
+  AUTH_ENDPOINTS,
+  USER_ENDPOINTS,
+} from '@/lib/constants/auth';
 import { ApiError } from '@/lib/types/auth';
 
 /**
@@ -30,27 +34,17 @@ interface RetryableConfig extends InternalAxiosRequestConfig {
 class ApiClient {
   private readonly client: AxiosInstance;
 
-  /*
-   * isRefreshing prevents concurrent refresh calls.
-   * If requests A, B, C all fail with 401 simultaneously:
-   *   A starts the refresh, sets isRefreshing = true
-   *   B and C see isRefreshing = true, await the same refreshPromise
-   *   When A's refresh completes, B and C retry with the new cookie
-   *
-   * Without this: three simultaneous refresh calls, three new token pairs,
-   * two of them immediately revoked (reuse detection fires — nuclear option).
-   */
-  private isRefreshing    = false;
   private refreshPromise: Promise<void> | null = null;
 
   constructor() {
     this.client = axios.create({
-      baseURL:         API_BASE_URL,
+      baseURL: API_BASE_URL,
       withCredentials: true,
+      timeout: 10000,
       headers: {
         'Content-Type': 'application/json',
         'X-RideConnect': '1',
-        Accept:         'application/json',
+        Accept: 'application/json',
       },
     });
 
@@ -59,16 +53,16 @@ class ApiClient {
 
   private setupInterceptors(): void {
     this.client.interceptors.response.use(
-      response => response,
+      (response) => response,
       async (error: AxiosError<ApiError>) => {
         const original = error.config as RetryableConfig;
 
         if (this.shouldAttemptRefresh(error, original)) {
-          return this.handleUnauthorized(error, original);
+          return this.handleUnauthorized(original);
         }
 
         return Promise.reject(this.normalizeError(error));
-      }
+      },
     );
   }
 
@@ -83,53 +77,53 @@ class ApiClient {
    */
   private shouldAttemptRefresh(
     error: AxiosError,
-    config: RetryableConfig
+    config: RetryableConfig,
   ): boolean {
     return (
       error.response?.status === 401 &&
       !config?._retry &&
-      config?.url !== AUTH_ENDPOINTS.REFRESH
+      !!config?.url &&
+      (config.url.startsWith('/api/v1/users') ||
+        config.url === AUTH_ENDPOINTS.LOGOUT ||
+        config.url === AUTH_ENDPOINTS.CHANGE_PASSWORD)
     );
   }
 
   private async handleUnauthorized(
-    error:    AxiosError<ApiError>,
-    original: RetryableConfig
+    original: RetryableConfig,
   ): Promise<unknown> {
     original._retry = true;
 
-    if (!this.isRefreshing) {
-      this.isRefreshing   = true;
-      this.refreshPromise = this.performRefresh().finally(() => {
-        this.isRefreshing   = false;
-        this.refreshPromise = null;
-      });
-    }
-
-    try {
-      await this.refreshPromise;
-      // Cookies updated server-side — retry original request
-      return this.client(original);
-    } catch {
-      /*
-       * Refresh failed — session fully expired.
-       * Signal the AuthProvider to clear user state and redirect to login.
-       * We use a CustomEvent instead of direct navigation so AuthProvider
-       * can clean up React state before the redirect happens.
-       */
-      this.dispatchSessionExpired();
-      return Promise.reject(this.normalizeError(error));
-    }
+    this.refreshPromise ??= this.restore().finally(() => {
+      this.refreshPromise = null;
+    });
+    await this.refreshPromise;
+    return this.client(original);
   }
 
-  private async performRefresh(): Promise<void> {
-    /*
-     * POST /auth/refresh with no body.
-     * The refreshToken httpOnly cookie is sent automatically by the browser.
-     * Backend validates, rotates tokens, sets new cookies.
-     * No response handling needed — cookies are updated transparently.
-     */
-    await this.client.post(AUTH_ENDPOINTS.REFRESH);
+  private async restore(): Promise<void> {
+    const rotate = async () => {
+      // Another request or tab may have rotated while this one waited.
+      try {
+        await this.client.get(USER_ENDPOINTS.ME, {
+          _retry: true,
+        } as RetryableConfig);
+        return;
+      } catch (problem) {
+        if ((problem as ApiError).status !== 401) throw problem;
+      }
+      await this.client.post(AUTH_ENDPOINTS.REFRESH);
+    };
+    try {
+      if (typeof navigator !== 'undefined' && navigator.locks) {
+        await navigator.locks.request('rideconnect-session', rotate);
+      } else {
+        await rotate();
+      }
+    } catch (failure) {
+      if ((failure as ApiError).status === 401) this.dispatchSessionExpired();
+      throw failure;
+    }
   }
 
   private dispatchSessionExpired(): void {
@@ -152,15 +146,15 @@ class ApiClient {
   private normalizeError(error: AxiosError<ApiError>): ApiError {
     if (error.response?.data?.message) {
       // Backend returned a structured ErrorResponse
-      return error.response.data;
+      return { ...error.response.data, status: error.response.status };
     }
 
     // Network failure, timeout, or non-JSON response
     return {
-      status:    error.response?.status ?? 0,
-      error:     'NETWORK_ERROR',
-      message:   error.message || 'Network error. Please check your connection.',
-      path:      error.config?.url ?? '',
+      status: error.response?.status ?? 0,
+      error: 'NETWORK_ERROR',
+      message: error.message || 'Network error. Please check your connection.',
+      path: error.config?.url ?? '',
       timestamp: new Date().toISOString(),
     };
   }

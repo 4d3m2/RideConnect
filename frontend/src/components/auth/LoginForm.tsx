@@ -46,8 +46,8 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 
       onSuccess?.();
       router.push('/dashboard');
-    } catch (err) {
-      console.error('[v0] Login error:', err);
+    } catch {
+      // The form displays the authentication error.
     } finally {
       setIsSubmitting(false);
     }

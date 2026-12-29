@@ -170,3 +170,11 @@ Open [registration](http://localhost:3000/register). Use dummy details and open 
 | `frontend` | `npm run build` then `npm start` | Build and serve the production UI |
 
 See the [current handoff](docs/engineering/HANDOFF.md) for the next task and the [audit](docs/engineering/phase-0.md) for baseline results.
+
+## Browser journey
+
+From the root with Docker, JDK 21 and Node 22 available, run `bash scripts/ci/browser.sh`. The script copies frontend sources and build inputs to a temporary directory, installs locked dependencies, and downloads Playwright Chromium unless you set PLAYWRIGHT_EXECUTABLE_PATH to an installed Chromium-compatible browser. For example, `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/brave bash scripts/ci/browser.sh`.
+
+Leave 127.0.0.1 port 3310 free. The test uses synthetic credentials, a random API port, fresh PostgreSQL and Redis containers and a production Next.js build. It never starts the mail worker. A separate Maven invocation selects BrowserJourney to keep the normal backend suite independent of Node. The browser checks sign-in errors, keyboard access, response headers, denied writes, two-tab session restoration and logout. CI runs this after the backend coverage upload. Do not point browser tests at deployed services.
+
+For review screenshots, set `BROWSER_CAPTURE` to an absolute temporary directory outside Git. Inspect the synthetic login and dashboard images before attaching them to an approved PR.

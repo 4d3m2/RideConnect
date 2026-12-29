@@ -1,6 +1,8 @@
 'use client';
 
 import { AuthGuard } from '@/components/guards/AuthGuard';
+import { CompleteProfile } from '@/components/auth/CompleteProfile';
+import { safeAvatar } from '@/lib/auth/avatar';
 import { useAuth, useUser } from '@/lib/auth/hooks';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,20 +24,11 @@ import {
   Cake,
   VenusAndMars,
   BadgeCheck,
-  AlertCircle,
 } from 'lucide-react';
 
 function DashboardContent() {
-  const { logout } = useAuth();
+  const { logout, error } = useAuth();
   const user = useUser();
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error('[Dashboard] Logout failed:', error);
-    }
-  };
 
   // Helper to get user's full name
   const fullName = user
@@ -48,7 +41,9 @@ function DashboardContent() {
   // Format date
   const formatDate = (dateString?: string | null) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return new Date(
+      dateString.length === 10 ? dateString + 'T00:00:00' : dateString,
+    ).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -64,7 +59,7 @@ function DashboardContent() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted p-4 md:p-8">
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div className="max-w-4xl mx-auto space-y-8 [overflow-wrap:anywhere]">
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
@@ -76,7 +71,7 @@ function DashboardContent() {
           <Button
             variant="outline"
             size="lg"
-            onClick={handleLogout}
+            onClick={logout}
             className="gap-2"
           >
             <LogOut className="h-4 w-4" />
@@ -84,22 +79,21 @@ function DashboardContent() {
           </Button>
         </div>
 
-        {/* Profile Completion Warning */}
-        {!isProfileComplete && (
-          <Alert variant="default" className="border-amber-500 bg-amber-50">
-            <AlertCircle className="h-4 w-4 text-amber-600" />
-            <AlertDescription className="text-amber-800">
-              Your profile is incomplete. Please complete your profile to access
-              all features.
-            </AlertDescription>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-
+        {!isProfileComplete && <CompleteProfile />}
         {/* User Profile Card */}
         <Card>
           <CardHeader className="flex flex-row items-center gap-4">
             <Avatar className="h-16 w-16">
-              <AvatarImage src={user?.photo ?? undefined} alt={fullName} />
+              <AvatarImage
+                src={safeAvatar(user?.photo)}
+                referrerPolicy="no-referrer"
+                alt={fullName}
+              />
               <AvatarFallback>{getInitials()}</AvatarFallback>
             </Avatar>
             <div>
@@ -116,6 +110,13 @@ function DashboardContent() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Account status
+                </p>
+                <p className="text-lg font-semibold">{user?.status ?? 'N/A'}</p>
+              </div>
+
               {/* Full Name - always show */}
               <div className="space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">
@@ -142,7 +143,7 @@ function DashboardContent() {
                   Birth Date
                 </p>
                 <p className="text-lg font-semibold">
-                  {formatDate(user?.birthDate)}
+                  {isProfileComplete ? formatDate(user?.birthDate) : 'N/A'}
                 </p>
               </div>
 
@@ -214,73 +215,6 @@ function DashboardContent() {
             </div>
           </CardContent>
         </Card>
-
-        {/* Quick Actions */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-            <CardDescription>Common actions you can perform</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid md:grid-cols-2 gap-4">
-              <Button variant="outline" disabled>
-                Edit Profile
-              </Button>
-              <Button variant="outline" disabled>
-                Change Password
-              </Button>
-              <Button variant="outline" disabled>
-                Privacy Settings
-              </Button>
-              <Button variant="outline" disabled>
-                Help & Support
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Status Cards */}
-        <div className="grid md:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                Account Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-green-600">Active</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Your account is in good standing
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                Session Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">Secure</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Connected via secure session
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Security</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">Protected</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                httpOnly cookie session enabled
-              </p>
-            </CardContent>
-          </Card>
-        </div>
       </div>
     </div>
   );

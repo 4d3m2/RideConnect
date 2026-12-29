@@ -15,7 +15,7 @@ export function OAuthButtons({
   label = 'Or continue with',
 }: OAuthButtonsProps) {
   const [loading, setLoading] = useState(false);
-  if (process.env.NEXT_PUBLIC_GOOGLE_ENABLED === 'false') return null;
+  if (process.env.NEXT_PUBLIC_GOOGLE_ENABLED !== 'true') return null;
 
   return (
     <div className="space-y-4">

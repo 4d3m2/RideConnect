@@ -13,9 +13,8 @@ export function OAuthCallbackHandler() {
 
   const oauth2Result = searchParams.get('oauth2');
   const error = searchParams.get('error');
-  const detail = searchParams.get('detail');
 
-  const errorMessage = error ? resolveErrorMessage(error, detail) : null;
+  const errorMessage = error ? resolveErrorMessage(error) : null;
 
   useEffect(() => {
     if (
@@ -56,12 +55,10 @@ export function OAuthCallbackHandler() {
   );
 }
 
-function resolveErrorMessage(error: string, detail: string | null): string {
-  if (detail?.trim()) {
-    return detail;
-  }
-
+function resolveErrorMessage(error: string): string {
   switch (error) {
+    case 'email_conflict':
+      return 'Use the original sign-in method for this email.';
     case 'access_denied':
       return 'Sign in was denied by the OAuth provider.';
     case 'invalid_scope':

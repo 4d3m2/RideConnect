@@ -1,5 +1,5 @@
-export type UserStatus = 'ACTIVE' | 'PENDING' | 'SUSPENDED' | 'DELETED';
-export type AuthProvider = 'LOCAL' | 'GOOGLE' | 'GITHUB';
+export type UserStatus = 'ACTIVE' | 'PENDING' | 'SUSPENDED' | 'DELETED' | 'BANNED';
+
 
 /**
  * Matches backend UserResponseDto field names exactly.
@@ -108,6 +108,6 @@ export interface AuthContextType {
   requestReset:    (email: string) => Promise<MessageResponse>;
   resetPassword:   (data: ResetPasswordRequest) => Promise<MessageResponse>;
   logout:          () => Promise<void>;
-  refreshSession:  () => Promise<void>;
+  completeProfile: (data: CompleteProfileRequest) => Promise<void>;
   clearError:      () => void;
 }

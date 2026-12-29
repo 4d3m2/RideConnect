@@ -217,7 +217,6 @@ The app supports social login through Spring Security OAuth2.
 `OAuth2UserService` resolves providers by the registration ID:
 
 - `google` → `AuthProvider.GOOGLE`
-- `github` → `AuthProvider.GITHUB`
 
 Provider-specific attribute normalization is handled by `OAuth2UserInfo`.
 
@@ -225,7 +224,7 @@ Provider-specific attribute normalization is handled by `OAuth2UserInfo`.
 
 On OAuth2 callback:
 
-1. Spring exchanges the authorization code and loads provider user info
+1. Spring exchanges the authorization code and loads Google user info. Require a nonblank subject and email with email_verified set to true
 2. `OAuth2UserService.loadUser()` normalizes the attributes
 3. It attempts to find an existing user by `(authProvider, providerId)` first
 4. If found, it updates profile data such as photo
@@ -248,12 +247,7 @@ On OAuth2 callback:
 
 ### Failure Handling
 
-`OAuth2FailureHandler` redirects to the same frontend callback URI with:
-
-- `error`
-- `detail`
-
-Common failure cases include email conflicts, provider errors, and validation failures.
+`OAuth2FailureHandler` returns only an allowlisted error code to the frontend callback. The client ignores arbitrary detail text.
 
 ## Domain Model Notes
 
