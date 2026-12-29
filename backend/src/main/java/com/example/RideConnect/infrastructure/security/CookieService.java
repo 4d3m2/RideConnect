@@ -9,37 +9,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Service;
 
-/**
- * CookieService — manages httpOnly cookie lifecycle for JWT tokens.
- *
- * <p>Cookie strategy:
- *
- * <p>ACCESS TOKEN cookie: name: "accessToken" path: "/" — sent to ALL endpoints (needed for every
- * API call) maxAge: 15 minutes (matches JWT TTL) httpOnly: true — JS cannot read it sameSite:
- * Strict — not sent on cross-site requests (CSRF prevention)
- *
- * <p>REFRESH TOKEN cookie: name: "refreshToken" path: "/api/v1/auth/refresh" — sent ONLY to the
- * refresh endpoint maxAge: 7 days (matches JWT TTL) httpOnly: true sameSite: Strict
- *
- * <p>WHY restrict refresh token path? Principle of least privilege — the refresh token is
- * long-lived and sensitive. By scoping it to /api/v1/auth/refresh, the browser only sends it to
- * that specific endpoint. Even if another endpoint is compromised, it never sees the refresh token
- * in the request.
- *
- * <p>WHY SameSite=Strict over SameSite=Lax? Lax allows cookies on top-level navigation (clicking
- * links). Strict sends cookies ONLY when the origin exactly matches. For an API backend, Strict is
- * always the right choice — we don't need cookies on navigational requests.
- *
- * <p>Secure flag: true in production (HTTPS only — prevents cookie interception) false in
- * development (HTTP localhost) Controlled via app.cookie.secure property.
- */
+/** Host-only session cookies. Development explicitly opts out of Secure on loopback. */
 @Service
 @RequiredArgsConstructor
 public class CookieService {
 
   private final JwtProperties jwtProperties;
 
-  @org.springframework.beans.factory.annotation.Value("${app.cookie.secure:false}")
+  @org.springframework.beans.factory.annotation.Value("${app.cookie.secure:true}")
   private boolean secureCookies;
 
   /*

@@ -20,6 +20,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class RateLimitInterceptor implements HandlerInterceptor {
 
   private final RateLimiterService rateLimiterService;
+  private final ClientAddress clientAddress;
 
   @Override
   public boolean preHandle(
@@ -47,7 +48,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
   private String resolveIdentifier(HttpServletRequest request, RateLimitScope scope) {
     return switch (scope) {
-      case IP -> extractIp(request);
+      case IP -> clientAddress.resolve(request);
       case EMAIL -> extractEmail(request);
       case USER_ID -> extractUserId();
     };
@@ -59,14 +60,6 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         + handler.getMethod().getName()
         + ":"
         + identifier;
-  }
-
-  private String extractIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
   }
 
   private String extractEmail(HttpServletRequest request) {

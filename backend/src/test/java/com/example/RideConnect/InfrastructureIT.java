@@ -359,6 +359,8 @@ class InfrastructureIT extends PostgresFixture {
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1" + path))
             .timeout(Duration.ofSeconds(10))
             .header("Content-Type", "application/json")
+            .header("Origin", "http://localhost:3000")
+            .header("X-RideConnect", "1")
             .method(
                 method,
                 body == null

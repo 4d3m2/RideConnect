@@ -140,7 +140,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
       log.warn(
           LogMessages.JWT.VERIFY_INVALID_SIGNATURE() + " path={} error={}",
           request.getRequestURI(),
-          ex.getMessage());
+          ex.getClass().getSimpleName());
       writeUnauthorizedResponse(response, request, ErrorMessages.AUTH.INVALID_ACCESS_TOKEN());
       return;
     }
@@ -278,6 +278,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         || path.equals("/api/v1/auth/register")
         || path.equals("/api/v1/auth/refresh")
         || path.equals("/api/v1/auth/verify-email")
+        || path.equals("/api/v1/auth/request-reset")
+        || path.equals("/api/v1/auth/reset-password")
         || path.startsWith("/oauth2/")
         || path.startsWith("/login/oauth2/"); /*
      * /api/v1/auth/**  → register, login, refresh, verify-email

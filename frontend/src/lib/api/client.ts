@@ -49,6 +49,7 @@ class ApiClient {
       withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
+        'X-RideConnect': '1',
         Accept:         'application/json',
       },
     });

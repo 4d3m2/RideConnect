@@ -49,6 +49,7 @@ export function localConfig(env) {
     JWT_ACCESS_SECRET: required('JWT_ACCESS_SECRET'),
     JWT_REFRESH_SECRET: required('JWT_REFRESH_SECRET'),
     FRONTEND_URL: 'http://localhost:3000',
+    APP_COOKIE_SECURE: 'false',
     REDIRECT_URI: 'http://localhost:3000/oauth2/callback',
     APP_CLEANUP_REFRESHTOKENCRON: '-',
     APP_CLEANUP_PASSWORDRESETTOKENCRON: '-',

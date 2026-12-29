@@ -384,3 +384,11 @@ The Redis queue feeds the mail worker. Use synthetic settings and a disabled wor
 - `OAuth2UserService`, `OAuth2SuccessHandler`, `OAuth2FailureHandler` for social login behavior
 - `UserDetailsServiceImpl` and `AuthenticatedUser` for Spring Security integration
 - `RefreshToken` and `PasswordResetToken` for session and reset lifecycle management
+
+## Browser writes and proxies
+
+Every unsafe request, including public authentication forms, requires the exact `Origin` configured by `FRONTEND_URL` and `X-RideConnect: 1`. A missing or duplicate value or an unapproved origin returns 403 before controller work. This header is public. Protection depends on the browser enforcing preflight and credentialed CORS for one origin. Use the shared HTTP client. CLI callers must set both headers. Google callback GET uses OAuth state. Use same-site frontend and API hosts for Strict cookies.
+
+Production defaults to Secure host-only HttpOnly cookies, access on `/` for 900 seconds and refresh on `/api/v1/auth/refresh` for 604800 seconds. The local launcher disables Secure for loopback HTTP. Clearing uses matching paths and zero Max-Age. Rejected refresh also clears both cookies.
+
+Forwarded scheme and host are ignored. Only set `APP_TRUSTED_PROXY` to an exact directly connected ingress IP if that ingress replaces X-Forwarded-For with one literal IP. Chains, duplicates and malformed values fall back to the peer. Block direct traffic to the backend in this topology.

@@ -1,26 +1,24 @@
 package com.example.RideConnect.common.config;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.filter.CorsFilter;
 
 @Configuration
 public class CorsConfig {
-
   @Bean
-  public CorsFilter corsFilter() {
-    CorsConfiguration config = new CorsConfiguration();
-    config.setAllowCredentials(true); // allow cookies
-    config.setAllowedOrigins(
-        List.of("http://localhost:3000", "https://rideconnect.com")); // your frontend URL
-    config.setAllowedHeaders(List.of("*"));
+  UrlBasedCorsConfigurationSource corsConfigurationSource(
+      @Value("${app.browser-origin}") String origin) {
+    var config = new CorsConfiguration();
+    config.setAllowCredentials(true);
+    config.setAllowedOrigins(List.of(origin));
+    config.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-RideConnect"));
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-
-    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    var source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", config);
-    return new CorsFilter(source);
+    return source;
   }
 }

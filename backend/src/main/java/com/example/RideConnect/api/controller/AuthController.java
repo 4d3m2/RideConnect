@@ -10,7 +10,6 @@ import com.example.RideConnect.common.ApiRoutes;
 import com.example.RideConnect.common.annotation.RateLimit;
 import com.example.RideConnect.common.ratelimit.RateLimitScope;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
-import com.example.RideConnect.infrastructure.redis.RateLimiterService;
 import com.example.RideConnect.infrastructure.security.CookieService;
 import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,7 +30,6 @@ public class AuthController {
   private final AuthService authService;
   private final CookieService cookieService;
   private final UserMapper userMapper;
-  private final RateLimiterService rateLimiterService;
 
   // ── POST /api/v1/auth/register ────────────────────────────────
   @PostMapping("/register")
@@ -82,7 +80,13 @@ public class AuthController {
       HttpServletRequest request, HttpServletResponse response) {
 
     String rawRefreshToken = requireRefreshToken(request, response);
-    AuthResult result = authService.refresh(rawRefreshToken);
+    AuthResult result;
+    try {
+      result = authService.refresh(rawRefreshToken);
+    } catch (UnauthorizedException denied) {
+      cookieService.clearTokenCookies(response);
+      throw denied;
+    }
     cookieService.setTokenCookies(response, result.accessToken(), result.refreshToken());
     return ResponseEntity.ok(userMapper.toResponse(result.user()));
   }
@@ -160,13 +164,5 @@ public class AuthController {
     }
 
     return token;
-  }
-
-  private String extractClientIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
   }
 }
