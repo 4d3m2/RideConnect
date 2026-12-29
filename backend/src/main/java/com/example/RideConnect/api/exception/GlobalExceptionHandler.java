@@ -222,6 +222,18 @@ public class GlobalExceptionHandler {
                 request.getRequestURI()));
   }
 
+  @ExceptionHandler(LimiterUnavailableException.class)
+  public ResponseEntity<ErrorResponse> limiterUnavailable(HttpServletRequest request) {
+    return ResponseEntity.status(503)
+        .header(HttpHeaders.RETRY_AFTER, "5")
+        .body(
+            ErrorResponse.of(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "TEMPORARILY_UNAVAILABLE",
+                "Please try again later.",
+                request.getRequestURI()));
+  }
+
   @ExceptionHandler(TooManyRequestsException.class)
   public ResponseEntity<ErrorResponse> handleTooManyRequests(
       TooManyRequestsException ex, HttpServletRequest request) {

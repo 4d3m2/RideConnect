@@ -44,7 +44,7 @@ export const authApi = {
 
   /**
    * Verifies email address using the token from the verification link.
-   * Token is sent as a query parameter — matches backend @RequestParam.
+   * The verification link is redeemed once.
    */
   verifyEmail: (token: string): Promise<MessageResponse> =>
     apiClient.post<MessageResponse>(
@@ -78,7 +78,7 @@ export const authApi = {
    */
   requestPasswordReset: (email: string): Promise<MessageResponse> =>
     apiClient.post<MessageResponse>(
-      `${AUTH_ENDPOINTS.REQUEST_RESET}?email=${encodeURIComponent(email)}`
+      AUTH_ENDPOINTS.REQUEST_RESET, { email }
     ),
 
   /**

@@ -69,7 +69,8 @@ class RateLimiterServiceTest {
       when(stringRedisTemplate.execute(any(RedisScript.class), anyList(), any()))
           .thenThrow(new RedisConnectionFailureException("Connection refused"));
 
-      assertThat(rateLimiterService.isAllowed(KEY, LIMIT, WINDOW, true)).isFalse();
+      assertThatThrownBy(() -> rateLimiterService.isAllowed(KEY, LIMIT, WINDOW, true))
+          .isInstanceOf(com.example.RideConnect.api.exception.LimiterUnavailableException.class);
     }
 
     @Test

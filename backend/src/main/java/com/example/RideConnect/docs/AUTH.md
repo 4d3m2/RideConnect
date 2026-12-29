@@ -33,7 +33,7 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 | `/refresh` | Rotate refresh token | No | Issues new token pair via secure httpOnly cookies and revokes old refresh token |
 | `/logout` | Log out current session | Yes | Uses access token claims to revoke refresh token and clears cookies |
 | `/change-password` | Change password for authenticated local user | Yes | Requires current password and clears cookies on success |
-| `/request-reset?email=...` | Request password reset email | No | Sends reset email if user exists (silent on OAuth2) |
+| `/request-reset` | Request password reset email | No | Sends reset email if user exists (silent on OAuth2) |
 | `/reset-password` | Reset password using token | No | Uses reset token plus new password and clears token cookies |
 
 ## Local Authentication Flow
@@ -128,7 +128,7 @@ This follows the best practice of requiring the current password for sensitive a
 
 ### Request Reset
 
-`/request-reset` accepts an email as query parameter. `AuthService.requestPasswordReset`:
+`/request-reset` accepts JSON `{"email":"user@example.invalid"}`. `AuthService.requestPasswordReset`:
 
 - Looks up the user by email
 - If the user is OAuth2-backed, silently skips sending a reset email
@@ -392,3 +392,9 @@ Every unsafe request, including public authentication forms, requires the exact 
 Production defaults to Secure host-only HttpOnly cookies, access on `/` for 900 seconds and refresh on `/api/v1/auth/refresh` for 604800 seconds. The local launcher disables Secure for loopback HTTP. Clearing uses matching paths and zero Max-Age. Rejected refresh also clears both cookies.
 
 Forwarded scheme and host are ignored. Only set `APP_TRUSTED_PROXY` to an exact directly connected ingress IP if that ingress replaces X-Forwarded-For with one literal IP. Chains, duplicates and malformed values fall back to the peer. Block direct traffic to the backend in this topology.
+
+## Authentication throttling
+
+Each endpoint counts requests per [client IP](#browser-writes-and-proxies) in a fixed Redis window from the first attempt, including malformed forms that pass the browser filter. Password login allows 5 per 300 seconds, registration 12 per hour, reset requests 10 per hour, verification and reset submissions each 10 per 300 seconds. Reset requests also allow 3 per trimmed lowercase email per hour. The address now travels in a JSON body. Digesting identifiers keeps literal addresses out of keys and logs. These digests are still guessable, so restrict Redis access.
+
+An excess returns 429 and Retry-After in seconds. Counter failures return 503 with a five-second retry suggestion before authentication changes. Redis command timeout is two seconds. Restore the service and its scripting permissions, then retry. Lost keys restart budgets. Existing session refresh and logout use PostgreSQL independently. Shared networks can share a budget and distributed clients can evade per-IP limits. Review ingress controls before release.

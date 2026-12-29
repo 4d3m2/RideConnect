@@ -18,7 +18,7 @@ import tools.jackson.databind.ObjectMapper;
     properties = {"app.browser-origin=https://app.example.invalid", "app.cookie.secure=true"})
 class SecureBrowserIT extends BrowserIT {}
 
-class BrowserIT extends PostgresFixture {
+abstract class HttpFixture extends PostgresFixture {
   @Value("${local.server.port}")
   int port;
 
@@ -73,7 +73,9 @@ class BrowserIT extends PostgresFixture {
     }
     return values.stream().map(c -> c.split(";")[0]).toList();
   }
+}
 
+class BrowserIT extends HttpFixture {
   @Test
   void preflightOnlyAllowsConfiguredOriginAndHeaders() throws Exception {
     for (String from : List.of(origin, "https://other.example.invalid")) {
