@@ -16,7 +16,7 @@ import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
-import com.example.RideConnect.infrastructure.email.EmailJob;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
 import com.example.RideConnect.infrastructure.security.jwt.TokenClaims;
@@ -107,30 +107,10 @@ public class AuthService {
     log.info(LogMessages.AUTH.REGISTER_SUCCESS(savedUser.getId()));
 
     // ── Verification token ─────────────────────────────────────
-    String rawToken = generateAndApplyVerificationToken(savedUser);
-    userRepository.save(savedUser); // persist the token hash + expiry
-    /*
-     * WHY a second save()?
-     * The first save() persists the new user and gets the generated ID.
-     * We need the ID to log correctly in generateAndApplyVerificationToken().
-     * Then we set the token fields and save again.
-     */
-
-    // ── Send verification email (async) ────────────────────────
-    emailQueuePort.enqueue(
-        EmailJob.verification(
-            savedUser.getEmail(), savedUser.getName(), rawToken, savedUser.getId())); /*
-     * @Async means this returns immediately.
-     * The email is sent in the background thread pool.
-     * This HTTP request returns without waiting for the email.
-     *
-     * If the email fails: the user is saved but never gets
-     * the verification link. They'll need to request a resend.
-     * When Redis is added, this becomes a durable queued job.
-     */
-
-    log.info(LogMessages.AUTH.VERIFICATION_EMAIL_SENT(savedUser.getId()));
-
+    String proof = emailQueuePort.enqueue(savedUser.getId(), EmailJobType.VERIFICATION);
+    savedUser.applyVerificationToken(
+        jwtService.hashToken(proof), LocalDateTime.now().plusHours(24));
+    userRepository.save(savedUser);
     return MessageResponseDto.of(ErrorMessages.AUTH.REGISTRATION_SUCCESS());
   }
 
@@ -168,7 +148,7 @@ public class AuthService {
                 });
 
     // Domain validates: correct hash AND not expired
-    if (!user.isVerificationTokenValid(tokenHash)) {
+    if (user.getStatus() != UserStatus.PENDING || !user.isVerificationTokenValid(tokenHash)) {
       log.warn(LogMessages.AUTH.VERIFICATION_TOKEN_INVALID());
       throw new BadRequestException(ErrorMessages.AUTH.VERIFICATION_LINK_INVALID());
     }
@@ -449,7 +429,7 @@ public class AuthService {
               }
 
               // ── Generate token ─────────────────────────────────────
-              String rawToken = UUID.randomUUID().toString();
+              String rawToken = emailQueuePort.enqueue(user.getId(), EmailJobType.PASSWORD_RESET);
               String tokenHash = jwtService.hashToken(rawToken);
 
               PasswordResetToken resetToken =
@@ -467,33 +447,7 @@ public class AuthService {
                       .build();
 
               passwordResetTokenRepository.save(resetToken);
-
-              // ── Send email (async) ─────────────────────────────────
-              emailQueuePort.enqueue(
-                  EmailJob.passwordReset(user.getEmail(), user.getName(), rawToken)); /*
-               * @Async — returns immediately.
-               * The token is persisted before the async call,
-               * so even if the email task is delayed, the token
-               * is already valid in the DB.
-               */
             });
-
-    /*
-     * Timing normalization:
-     * If the email doesn't exist, this method returns in ~1ms.
-     * If it does exist + BCrypt isn't involved, maybe ~10ms.
-     *
-     * Without normalization: timing reveals whether email exists.
-     * We add a small fixed delay to normalize the "not found" case.
-     *
-     * This is less critical here than in login() because there's
-     * no password hashing involved — the timing difference is small.
-     * A production hardening: add Thread.sleep(50 + random(0,50))
-     * in the "not found" branch. We flag it as a TODO, for now.
-     *
-     * TODO: Add timing normalization for the not-found path.
-     */
-
     return MessageResponseDto.of(ErrorMessages.AUTH.PASSWORD_RESET_REQUESTED());
     /*
      * This exact wording is the industry standard for
@@ -657,28 +611,6 @@ public class AuthService {
         .profileComplete(true)
         .rating(null)
         .build();
-  }
-
-  /**
-   * Generates a raw verification token, hashes it, applies to user.
-   *
-   * <p>The raw token is returned for emailing. The hash is stored on the user entity (caller must
-   * save).
-   *
-   * <p>Token lifetime: 24 hours. After expiry, user must request a new verification email.
-   *
-   * @param user the unsaved/just-saved user (modified in place)
-   * @return rawToken to be emailed to the user
-   */
-  private String generateAndApplyVerificationToken(User user) {
-    String rawToken = UUID.randomUUID().toString();
-    String tokenHash = jwtService.hashToken(rawToken);
-    LocalDateTime expiry = LocalDateTime.now().plusHours(24);
-
-    user.applyVerificationToken(tokenHash, expiry);
-    // Caller is responsible for saving the user after this call
-
-    return rawToken;
   }
 
   /**

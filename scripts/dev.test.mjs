@@ -18,6 +18,7 @@ test('first start creates private keys once and preserves existing settings', (t
   assert.match(env.JWT_ACCESS_SECRET, /^[a-f0-9]{96}$/);
   assert.match(env.JWT_REFRESH_SECRET, /^[a-f0-9]{96}$/);
   assert.notEqual(env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET);
+  assert.match(env.MAIL_TOKEN_SECRET, /^[a-f0-9]{96}$/);
   assert.deepEqual(readLocalEnv(directory), env);
 });
 

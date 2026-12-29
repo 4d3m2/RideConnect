@@ -66,6 +66,7 @@ class AuthServiceTest {
       when(userRepository.existsByCin(request.cin())).thenReturn(false);
       when(passwordEncoder.encode(request.password())).thenReturn("$2a$10$hashedpassword");
       when(userRepository.save(any(User.class))).thenReturn(savedUser);
+      when(emailQueuePort.enqueue(any(), any())).thenReturn("synthetic");
       when(jwtService.hashToken(anyString())).thenReturn(TOKEN_HASH);
 
       // Act
@@ -85,13 +86,7 @@ class AuthServiceTest {
        * Verify email was sent — @Async so we verify the call,
        * not the result. The async execution is not our concern here.
        */
-      verify(emailQueuePort)
-          .enqueue(
-              argThat(
-                  job ->
-                      job.to().equals(savedUser.getEmail())
-                          && job.name().equals(savedUser.getName())
-                          && job.type() == EmailJobType.VERIFICATION));
+      verify(emailQueuePort).enqueue(savedUser.getId(), EmailJobType.VERIFICATION);
     }
 
     @Test
@@ -110,7 +105,7 @@ class AuthServiceTest {
       // Fail fast — CIN check should never run
       verify(userRepository, never()).existsByCin(any());
       verify(userRepository, never()).save(any());
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
     }
 
     @Test
@@ -128,7 +123,7 @@ class AuthServiceTest {
           .hasMessageNotContaining(request.cin());
 
       verify(userRepository, never()).save(any());
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
     }
 
     @Test
@@ -139,6 +134,7 @@ class AuthServiceTest {
       when(userRepository.existsByEmail(any())).thenReturn(false);
       when(userRepository.existsByCin(any())).thenReturn(false);
       when(passwordEncoder.encode(any())).thenReturn("$2a$10$hash");
+      when(emailQueuePort.enqueue(any(), any())).thenReturn("synthetic");
       when(jwtService.hashToken(anyString())).thenReturn(TOKEN_HASH);
 
       // Capture the User entity passed to save()

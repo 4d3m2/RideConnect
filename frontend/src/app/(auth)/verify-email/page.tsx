@@ -8,12 +8,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useSearchParams } from 'next/navigation';
+import { useMailToken } from '@/lib/auth/useMailToken';
 import { EmailVerification } from '@/components/auth/EmailVerification';
 
 function VerifyEmailContent() {
-  const params = useSearchParams();
-  const token = params.get('token');
+  const token = useMailToken();
 
   if (!token) {
     return <div>Invalid verification token</div>;

@@ -48,7 +48,7 @@ export const authApi = {
    */
   verifyEmail: (token: string): Promise<MessageResponse> =>
     apiClient.post<MessageResponse>(
-      `${AUTH_ENDPOINTS.VERIFY_EMAIL}?token=${encodeURIComponent(token)}`
+      AUTH_ENDPOINTS.VERIFY_EMAIL, { token }
     ),
 
   /**

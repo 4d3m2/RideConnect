@@ -33,7 +33,10 @@ class InfrastructureIT extends PostgresFixture {
     assertThat(flyway.info().applied())
         .extracting(m -> m.getScript())
         .containsExactly(
-            "V1__initial_schema.sql", "V2__admin_grants.sql", "V3__session_lifecycle.sql");
+            "V1__initial_schema.sql",
+            "V2__admin_grants.sql",
+            "V3__session_lifecycle.sql",
+            "V4__mail_outbox.sql");
     assertThat(flyway.info().pending()).isEmpty();
   }
 

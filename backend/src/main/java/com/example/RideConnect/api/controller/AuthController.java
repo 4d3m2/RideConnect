@@ -42,20 +42,14 @@ public class AuthController {
   // ── POST /api/v1/auth/verify-email ────────────────────────────
   @RateLimit(limit = 10, windowSeconds = 300)
   @PostMapping("/verify-email")
-  public ResponseEntity<MessageResponseDto> verifyEmail(@RequestParam String token) {
-    /*
-     * Token comes as a query parameter: /verify-email?token=xxx
-     *
-     * The frontend reads it from the URL after the user clicks
-     * the email link and calls this endpoint.
-     *
-     * WHY @RequestParam and not @RequestBody?
-     * The verification link in the email is a GET link that the
-     * frontend intercepts. The frontend then sends the token.
-     * Query param is the simplest contract for the frontend.
-     */
-    return ResponseEntity.ok(authService.verifyEmail(token));
+  public ResponseEntity<MessageResponseDto> verifyEmail(
+      @Valid @RequestBody VerificationRequest request) {
+    return ResponseEntity.ok(authService.verifyEmail(request.token()));
   }
+
+  public record VerificationRequest(
+      @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 128)
+          String token) {}
 
   // ── POST /api/v1/auth/login ───────────────────────────────────
   @PostMapping("/login")

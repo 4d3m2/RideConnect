@@ -72,6 +72,7 @@ logging:
     org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer: ERROR
 
 app:
+  mail-key: ${MAIL_TOKEN_SECRET}
   browser-origin: ${FRONTEND_URL}
   jwt:
     access-secret: ${JWT_ACCESS_SECRET}    # min 256-bit key
@@ -101,7 +102,6 @@ app:
 
   email-queue:
     queue-key:       rideconnect:email:queue
-    dead-letter-key: rideconnect:email:queue:dead
     max-retries:     3
     poll-interval-ms: 3000
     worker:

@@ -1,14 +1,9 @@
 package com.example.RideConnect.application.port;
 
-import com.example.RideConnect.infrastructure.email.EmailJob;
-import java.util.Optional;
+import com.example.RideConnect.infrastructure.email.EmailJobType;
+import java.util.UUID;
 
 public interface EmailQueuePort {
-  void enqueue(EmailJob job);
-
-  Optional<EmailJob> poll();
-
-  void deadLetter(EmailJob job);
-
-  long size();
+  /** Stage mail in the account transaction. Return the proof for hashing only. */
+  String enqueue(UUID account, EmailJobType type);
 }

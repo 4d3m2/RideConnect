@@ -12,7 +12,7 @@ export function readLocalEnv(directory = '.') {
   }
 
   const initial = readFileSync(join(directory, '.env.example'), 'utf8').replace(
-    /^JWT_(ACCESS|REFRESH)_SECRET=$/gm,
+    /^(JWT_ACCESS|JWT_REFRESH|MAIL_TOKEN)_SECRET=$/gm,
     (key) => key + randomBytes(48).toString('hex'),
   );
   writeFileSync(path, initial, { flag: 'wx', mode: 0o600 });
@@ -47,6 +47,7 @@ export function localConfig(env) {
     SPRING_DATASOURCE_URL: `jdbc:postgresql://127.0.0.1:${compose.POSTGRES_PORT}/rideconnect`,
     REDIS_HOST: '127.0.0.1',
     JWT_ACCESS_SECRET: required('JWT_ACCESS_SECRET'),
+    MAIL_TOKEN_SECRET: required("MAIL_TOKEN_SECRET"),
     JWT_REFRESH_SECRET: required('JWT_REFRESH_SECRET'),
     FRONTEND_URL: 'http://localhost:3000',
     APP_COOKIE_SECURE: 'false',
@@ -55,7 +56,6 @@ export function localConfig(env) {
     APP_CLEANUP_PASSWORDRESETTOKENCRON: '-',
     APP_EMAILQUEUE_WORKER_ENABLED: 'true',
     APP_EMAILQUEUE_QUEUEKEY: queue,
-    APP_EMAILQUEUE_DEADLETTERKEY: queue + ':dead',
     MAIL_FROM_NAME: required('MAIL_FROM_NAME'),
     MAIL_HOST: smtp ? required('MAIL_HOST') : '127.0.0.1',
     MAIL_PORT: smtp ? required('MAIL_PORT') : compose.MAILPIT_SMTP_PORT,

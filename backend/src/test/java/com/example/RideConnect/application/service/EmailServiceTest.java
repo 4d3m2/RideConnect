@@ -90,7 +90,7 @@ class EmailServiceTest {
 
       when(emailProperties.getVerificationUrl()).thenReturn("http://localhost:3000/verify-email");
       when(emailTemplateService.renderVerificationEmail(
-              eq("John"), eq("http://localhost:3000/verify-email?token=" + rawToken)))
+              eq("John"), eq("http://localhost:3000/verify-email#token=" + rawToken)))
           .thenReturn("<html>rendered</html>");
 
       // Act
@@ -98,12 +98,12 @@ class EmailServiceTest {
 
       // Assert — verify template was called with correct link
       verify(emailTemplateService)
-          .renderVerificationEmail("John", "http://localhost:3000/verify-email?token=" + rawToken);
+          .renderVerificationEmail("John", "http://localhost:3000/verify-email#token=" + rawToken);
     }
 
     @Test
-    @DisplayName("should not throw when mail sending fails — fault tolerant")
-    void shouldNotThrowWhenSmtpFails() {
+    @DisplayName("should signal failure when mail sending fails")
+    void shouldSignalFailureWhenSmtpFails() {
       // Arrange
       when(emailProperties.getVerificationUrl()).thenReturn("http://localhost:3000/verify-email");
       when(emailTemplateService.renderVerificationEmail(any(), any()))
@@ -112,12 +112,7 @@ class EmailServiceTest {
           .when(mailSender)
           .send(any(MimeMessage.class));
 
-      /*
-       * CRITICAL: email failure must NOT propagate.
-       * The caller (AuthService.register) already returned 200 to the user.
-       * A failed email is logged and dropped — not a system failure.
-       */
-      assertThatNoException()
+      assertThatExceptionOfType(IllegalStateException.class)
           .isThrownBy(
               () ->
                   emailService.sendVerificationEmail(
@@ -125,13 +120,13 @@ class EmailServiceTest {
     }
 
     @Test
-    @DisplayName("should not throw when template rendering fails")
-    void shouldNotThrowWhenTemplateRenderingFails() {
+    @DisplayName("should signal failure when template rendering fails")
+    void shouldSignalFailureWhenTemplateRenderingFails() {
       when(emailProperties.getVerificationUrl()).thenReturn("http://localhost:3000/verify-email");
       when(emailTemplateService.renderVerificationEmail(any(), any()))
           .thenThrow(new RuntimeException("Template not found"));
 
-      assertThatNoException()
+      assertThatExceptionOfType(IllegalStateException.class)
           .isThrownBy(
               () ->
                   emailService.sendVerificationEmail(
@@ -177,7 +172,7 @@ class EmailServiceTest {
       String rawToken = "reset-xyz-789";
       when(emailProperties.getResetUrl()).thenReturn("http://localhost:3000/reset-password");
       when(emailTemplateService.renderPasswordResetEmail(
-              eq("Jane"), eq("http://localhost:3000/reset-password?token=" + rawToken)))
+              eq("Jane"), eq("http://localhost:3000/reset-password#token=" + rawToken)))
           .thenReturn("<html>rendered</html>");
 
       // Act
@@ -186,12 +181,12 @@ class EmailServiceTest {
       // Assert
       verify(emailTemplateService)
           .renderPasswordResetEmail(
-              "Jane", "http://localhost:3000/reset-password?token=" + rawToken);
+              "Jane", "http://localhost:3000/reset-password#token=" + rawToken);
     }
 
     @Test
-    @DisplayName("should not throw when mail sending fails — fault tolerant")
-    void shouldNotThrowWhenSmtpFails() {
+    @DisplayName("should signal failure when mail sending fails")
+    void shouldSignalFailureWhenSmtpFails() {
       when(emailProperties.getResetUrl()).thenReturn("http://localhost:3000/reset-password");
       when(emailTemplateService.renderPasswordResetEmail(any(), any()))
           .thenReturn("<html>email</html>");
@@ -199,7 +194,7 @@ class EmailServiceTest {
           .when(mailSender)
           .send(any(MimeMessage.class));
 
-      assertThatNoException()
+      assertThatExceptionOfType(IllegalStateException.class)
           .isThrownBy(
               () -> emailService.sendPasswordResetEmail("john@example.com", "John", "token"));
     }

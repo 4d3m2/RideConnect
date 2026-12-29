@@ -28,7 +28,7 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 | Endpoint | Purpose | Auth required | Notes |
 |---|---|---|---|
 | `/register` | Register a new local user | No | Creates PENDING user and sends verification email |
-| `/verify-email?token=...` | Verify email & activate account | No | Activates user after token validation |
+| `/verify-email` | Verify email & activate account | No | Accepts JSON `{"token":"…"}` |
 | `/login` | Authenticate with email/password | No | Issues access + refresh tokens via secure httpOnly cookies, returns user info only |
 | `/refresh` | Rotate refresh token | No | Issues new token pair via secure httpOnly cookies and revokes old refresh token |
 | `/logout` | Log out current session | Yes | Uses access token claims to revoke refresh token and clears cookies |
@@ -353,7 +353,7 @@ Google OAuth2 settings are loaded from environment variables:
 
 ## Email Sending
 
-The Redis queue feeds the mail worker. Use synthetic settings and a disabled worker for tests. Delivery guarantees and recovery are pending Phase 3 A3.
+See [mail delivery](EMAIL.md) for outbox claims, retries, expiration and recovery.
 
 ## Security Principles and Design Choices
 

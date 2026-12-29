@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -25,11 +25,13 @@ export function EmailVerification({
     token ? null : 'Missing verification token.',
   );
 
+  const submitted = useRef<string | null>(null);
   useEffect(() => {
-    if (!token) {
+    if (!token || submitted.current === token) {
       return;
     }
 
+    submitted.current = token;
     const verify = async () => {
       try {
         setErrorMessage(null);

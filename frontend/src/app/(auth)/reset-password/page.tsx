@@ -10,11 +10,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { PasswordResetForm } from '@/components/auth/ResetPasswordForm';
-import { useSearchParams } from 'next/navigation';
+import { useMailToken } from '@/lib/auth/useMailToken';
 
 function ResetPasswordContent() {
-  const params = useSearchParams();
-  const token = params.get('token');
+  const token = useMailToken();
 
   if (!token) {
     return <div>Invalid reset token</div>;

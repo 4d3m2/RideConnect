@@ -140,6 +140,7 @@ class AuthServiceSecurityTest {
       when(userRepository.findByEmailForAuth(user.getEmail())).thenReturn(Optional.of(user));
       when(passwordResetTokenRepository.countActiveTokensByUser(LOCAL_USER_ID)).thenReturn(0L);
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(emailQueuePort.enqueue(any(), any())).thenReturn("synthetic");
       when(passwordResetTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       // Act
@@ -149,13 +150,7 @@ class AuthServiceSecurityTest {
       assertThat(result.message()).contains("If an account");
 
       verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-      verify(emailQueuePort)
-          .enqueue(
-              argThat(
-                  job ->
-                      job.to().equals(user.getEmail())
-                          && job.name().equals(user.getName())
-                          && job.type() == EmailJobType.PASSWORD_RESET));
+      verify(emailQueuePort).enqueue(user.getId(), EmailJobType.PASSWORD_RESET);
     }
 
     @Test
@@ -180,7 +175,7 @@ class AuthServiceSecurityTest {
        * This test directly verifies enumeration prevention.
        */
       verify(passwordResetTokenRepository, never()).save(any());
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
     }
 
     @Test
@@ -196,7 +191,7 @@ class AuthServiceSecurityTest {
 
       // Assert — same response, silently dropped
       assertThat(result.message()).contains("If an account");
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
 
@@ -220,7 +215,7 @@ class AuthServiceSecurityTest {
        * The response is identical to a successful request.
        * An attacker can't use rate limit errors to enumerate emails.
        */
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
   }
@@ -393,6 +388,7 @@ class AuthServiceSecurityTest {
       when(userRepository.findByEmailForAuth(user.getEmail())).thenReturn(Optional.of(user));
       when(passwordResetTokenRepository.countActiveTokensByUser(any())).thenReturn(0L);
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(emailQueuePort.enqueue(any(), any())).thenReturn("synthetic");
       when(passwordResetTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       // Non-existing email path
