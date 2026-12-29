@@ -5,7 +5,6 @@ import com.example.RideConnect.application.dto.response.AdminUserDto;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.Role;
-import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -48,10 +47,6 @@ public class UserMapper {
         user.isProfileComplete(),
         user.getStatus(),
         roles.contains(Role.ROLE_DRIVER) ? user.getLicenseNumber() : null);
-  }
-
-  public List<AdminUserDto> toAdminList(List<User> users) {
-    return users.stream().map(this::toAdmin).toList();
   }
 
   // Patch mapping

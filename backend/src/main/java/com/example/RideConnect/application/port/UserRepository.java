@@ -4,8 +4,6 @@ import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 public interface UserRepository {
 
@@ -29,8 +27,6 @@ public interface UserRepository {
   Optional<User> findByEmail(String email);
 
   Optional<User> findByCin(String cin);
-
-  Page<User> findAll(Pageable page);
 
   // Existence check
   boolean existsByEmail(String email);

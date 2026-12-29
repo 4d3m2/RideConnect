@@ -8,8 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -62,11 +60,6 @@ public class JpaUserRepository implements UserRepository {
   @Override
   public Optional<User> findByCin(String cin) {
     return springDataRepo.findByCin(cin);
-  }
-
-  @Override
-  public Page<User> findAll(Pageable pageable) {
-    return springDataRepo.findAll(pageable);
   }
 
   // Existence checks

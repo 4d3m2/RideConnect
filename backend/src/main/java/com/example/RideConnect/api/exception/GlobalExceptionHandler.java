@@ -187,6 +187,17 @@ public class GlobalExceptionHandler {
                 HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", ex.getMessage(), request.getRequestURI()));
   }
 
+  @ExceptionHandler(com.example.RideConnect.account.directory.InvalidDirectoryQuery.class)
+  public ResponseEntity<ErrorResponse> invalidDirectoryQuery(HttpServletRequest request) {
+    return ResponseEntity.badRequest()
+        .body(
+            ErrorResponse.of(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_DIRECTORY_QUERY",
+                "Invalid directory parameters.",
+                request.getRequestURI()));
+  }
+
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ErrorResponse> handleGenericException(
       Exception ex, HttpServletRequest request) {
@@ -196,7 +207,7 @@ public class GlobalExceptionHandler {
      * This is the ONLY place in the app where we log full stack traces —
      * because these are genuinely unexpected failures.
      */
-    log.error(LogMessages.HANDLER.UNEXPECTED_ERROR(request.getRequestURI(), ex.getMessage()));
+    log.error("Unhandled request error type={}", ex.getClass().getSimpleName());
 
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
         .body(

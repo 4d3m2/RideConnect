@@ -9,13 +9,11 @@ import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UserNotFoundException;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
 import com.example.RideConnect.application.dto.response.AdminUserDto;
-import com.example.RideConnect.application.dto.response.PageResponse;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.UserStatus;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -97,79 +95,6 @@ class UserServiceTest {
        * This verifies the early exit works correctly.
        */
       verify(userMapper, never()).toAdmin(any());
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // FIND ALL TESTS
-  // ═══════════════════════════════════════════════════════════════
-
-  @Nested
-  @DisplayName("findAll()")
-  class FindAllTests {
-
-    @Test
-    @DisplayName("should return paginated users")
-    void shouldReturnPaginatedUsers() {
-      // Arrange
-      List<User> users = List.of(aPassenger(), aDriver());
-      List<AdminUserDto> dtos = List.of(adminView(aPassenger()), adminView(aDriver()));
-
-      Page<User> userPage =
-          new PageImpl<>(
-              users,
-              PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt")),
-              2L // total elements
-              );
-
-      when(userRepository.findAll(any(Pageable.class))).thenReturn(userPage);
-      when(userMapper.toAdminList(users)).thenReturn(dtos);
-
-      // Act
-      PageResponse<AdminUserDto> result = userService.findAll(0, 20);
-
-      // Assert
-      assertThat(result).isNotNull();
-      assertThat(result.content()).hasSize(2);
-      assertThat(result.totalElements()).isEqualTo(2L);
-      assertThat(result.page()).isEqualTo(0);
-      assertThat(result.last()).isTrue();
-    }
-
-    @Test
-    @DisplayName("should cap page size at 100")
-    void shouldCapPageSizeAt100() {
-      // Arrange
-      Page<User> emptyPage = Page.empty();
-      when(userRepository.findAll(any(Pageable.class))).thenReturn(emptyPage);
-      when(userMapper.toAdminList(any())).thenReturn(List.of());
-
-      // Act
-      userService.findAll(0, 999); // Requests 999 — should be capped at 100
-
-      // Assert — capture what Pageable was actually passed to the repository
-      var pageableCaptor = org.mockito.ArgumentCaptor.forClass(Pageable.class);
-      verify(userRepository).findAll(pageableCaptor.capture());
-
-      Pageable capturedPageable = pageableCaptor.getValue();
-      assertThat(capturedPageable.getPageSize())
-          .isEqualTo(100) // ← Capped, not 999
-          .isLessThanOrEqualTo(100);
-    }
-
-    @Test
-    @DisplayName("should return empty page when no users exist")
-    void shouldReturnEmptyPageWhenNoUsers() {
-      // Arrange
-      when(userRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
-      when(userMapper.toAdminList(any())).thenReturn(List.of());
-
-      // Act
-      PageResponse<AdminUserDto> result = userService.findAll(0, 20);
-
-      // Assert
-      assertThat(result.content()).isEmpty();
-      assertThat(result.totalElements()).isZero();
     }
   }
 

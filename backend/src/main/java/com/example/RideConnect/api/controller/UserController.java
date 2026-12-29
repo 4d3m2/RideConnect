@@ -1,23 +1,21 @@
 package com.example.RideConnect.api.controller;
 
+import com.example.RideConnect.account.directory.AccountDirectory;
 import com.example.RideConnect.application.dto.request.CompleteProfileRequestDto;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
-import com.example.RideConnect.application.dto.response.AdminUserDto;
-import com.example.RideConnect.application.dto.response.PageResponse;
 import com.example.RideConnect.application.dto.response.PublicUserDto;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.service.UserService;
 import com.example.RideConnect.common.ApiRoutes;
 import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
@@ -27,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
   private final UserService userService;
+  private final AccountDirectory directory;
 
   // get by id: GET /api/v1/users/{id}
   @GetMapping("/{id}")
@@ -36,12 +35,11 @@ public class UserController {
   }
 
   // get all: GET /api/v1/users?page=0&size=20
+
   @GetMapping
   @PreAuthorize("@userSecurity.isAdmin(authentication)")
-  public ResponseEntity<PageResponse<AdminUserDto>> findAll(
-      @RequestParam(defaultValue = "0") @Min(0) int page,
-      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-    return ResponseEntity.ok(userService.findAll(page, size));
+  public AccountDirectory.Page findAll(@RequestParam MultiValueMap<String, String> params) {
+    return directory.list(params);
   }
 
   @PutMapping("/{id}/complete-profile")

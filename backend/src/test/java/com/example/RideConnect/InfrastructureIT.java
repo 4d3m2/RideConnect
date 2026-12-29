@@ -374,4 +374,81 @@ class InfrastructureIT extends PostgresFixture {
     assertThat(response.statusCode()).as("%s %s", method, path).isEqualTo(status);
     return status == 204 ? null : json.readTree(response.body());
   }
+
+  @Test
+  void directoryAcceptsOnlyBoundedPagesAndKnownOrders() throws Exception {
+    var ordinary = persist(UserTestFactory.aPassenger());
+    var admin = operatorApprovedAdmin();
+    request(ordinary, "GET", "/users?size=1", null, 403);
+    var newest = request(admin, "GET", "/users?size=1", null, 200);
+    assertThat(newest.get("content").size()).isOne();
+    assertThat(newest.get("content").get(0).get("id").asString())
+        .isEqualTo(admin.getId().toString());
+    var oldest = request(admin, "GET", "/users?order=oldest&size=1", null, 200);
+    assertThat(oldest.get("content")).isNotEqualTo(newest.get("content"));
+    var before = database.queryForObject("select count(*) from users", Long.class);
+    for (String bad :
+        new String[] {
+          "page=-1",
+          "size=101",
+          "size=1&size=2",
+          "order=private_marker",
+          "sort=password",
+          "page=2147483648",
+          "order=desc%3Bselect%201"
+        }) {
+      var error = request(admin, "GET", "/users?" + bad, null, 400);
+      assertThat(error.get("error").asString()).isEqualTo("INVALID_DIRECTORY_QUERY");
+      assertThat(error.toString())
+          .doesNotContain("private_marker", "password", "select", "SQLException");
+    }
+    assertThat(database.queryForObject("select count(*) from users", Long.class)).isEqualTo(before);
+    assertThat(
+            request(admin, "GET", "/users?page=100000&size=100", null, 200).get("content").size())
+        .isZero();
+  }
+
+  @Test
+  void upgradePreservesExistingRowsAndSeparatesDevices() {
+    database.execute("create database legacy_fixture");
+    var legacy =
+        new org.springframework.jdbc.datasource.DriverManagerDataSource(
+            "jdbc:postgresql://"
+                + postgres.getHost()
+                + ":"
+                + postgres.getMappedPort(5432)
+                + "/legacy_fixture",
+            postgres.getUsername(),
+            postgres.getPassword());
+    Flyway.configure().dataSource(legacy).target("2").load().migrate();
+    var sql = new org.springframework.jdbc.core.JdbcTemplate(legacy);
+    var id = UUID.randomUUID();
+    sql.update(
+        """
+      insert into users(id,auth_provider,birth_date,cin,created_at,email,lastname,name,phone,profile_complete,sex,status,updated_at,verified)
+      values(?,'LOCAL','2000-01-01','12345678',now(),'upgrade@example.invalid','Test','Upgrade','00000000',true,'OTHER','ACTIVE',now(),true)
+      """,
+        id);
+    for (int i = 0; i < 2; i++)
+      sql.update(
+          """
+      insert into refresh_tokens(id,created_at,expires_at,revoked,token_hash,token_id,user_id)
+      values(gen_random_uuid(),now(),now()+interval '1 hour',false,?,?,?)
+      """,
+          jwt.hashToken("upgrade" + i),
+          UUID.randomUUID().toString(),
+          id);
+    var latest = Flyway.configure().dataSource(legacy).load();
+    latest.migrate();
+    latest.validate();
+    assertThat(
+            sql.queryForObject(
+                "select count(distinct family_id) from refresh_tokens where not revoked",
+                Integer.class))
+        .isEqualTo(2);
+    sql.update("update users set status='SUSPENDED' where id=?", id);
+    assertThat(
+            sql.queryForObject("select count(*) from refresh_tokens where revoked", Integer.class))
+        .isEqualTo(2);
+  }
 }
