@@ -14,6 +14,7 @@ import com.example.RideConnect.domain.entity.PasswordResetToken;
 import com.example.RideConnect.domain.entity.RefreshToken;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
+import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
 import com.example.RideConnect.infrastructure.email.EmailJob;
 import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
@@ -22,6 +23,7 @@ import com.example.RideConnect.infrastructure.security.jwt.TokenClaims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -80,17 +82,13 @@ public class AuthService {
    */
   @Transactional
   public MessageResponseDto register(RegisterRequestDto dto) {
-    log.info(LogMessages.AUTH.REGISTER_START(dto.email()));
-
     // ── Duplicate checks ───────────────────────────────────────
     if (userRepository.existsByEmail(dto.email())) {
-      log.warn(LogMessages.AUTH.REGISTER_DUPLICATE_EMAIL(dto.email()));
-      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_EMAIL(dto.email()));
+      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_EMAIL());
     }
 
     if (userRepository.existsByCin(dto.cin())) {
-      log.warn(LogMessages.AUTH.REGISTER_FAILED(dto.email(), "DUPLICATE_CIN"));
-      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_CIN(dto.cin()));
+      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_CIN());
     }
 
     // ── Build domain entity ────────────────────────────────────
@@ -814,11 +812,6 @@ public class AuthService {
    *
    * <p>Handles registration-specific defaults explicitly: - authProvider = LOCAL - status = PENDING
    * - verified = false - password = BCrypt hashed
-   *
-   * <p>WHY build here and not in UserMapper? UserMapper.toDomain() takes CreateUserRequestDto. We
-   * could add an overload, but registration has specific security semantics (PENDING, LOCAL, not
-   * verified) that belong explicitly in the auth flow — not hidden in the mapper. Explicit >
-   * implicit for security-sensitive defaults.
    */
   private User buildUserFromRegistration(RegisterRequestDto dto) {
     return User.builder()
@@ -831,10 +824,8 @@ public class AuthService {
         .email(dto.email())
         .phone(dto.phone())
         .password(passwordEncoder.encode(dto.password()))
-        .roles(dto.roles())
+        .roles(Set.of(Role.ROLE_PASSENGER))
         .photo(dto.photo())
-        .licenseNumber(dto.licenseNumber())
-        .salary(dto.salary())
         // ── Security-enforced defaults ────────────────────────
         .authProvider(AuthProvider.LOCAL)
         .status(UserStatus.PENDING)

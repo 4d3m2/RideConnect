@@ -1,5 +1,6 @@
 package com.example.RideConnect.infrastructure.security.jwt;
 
+import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.Role;
 import java.util.Collection;
 import java.util.Set;
@@ -10,27 +11,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-/**
- * AuthenticatedUser — UserDetails built entirely from JWT claims.
- *
- * <p>This is what lives in the SecurityContextHolder for the duration of a request. It is NOT
- * loaded from the database — it is reconstructed from the verified JWT on every request.
- *
- * <p>WHY a separate class from DomainUserDetails?
- *
- * <p>DomainUserDetails wraps a real User entity loaded from the DB. It's used during credential
- * authentication (login) where we need the full entity to check account state flags.
- *
- * <p>AuthenticatedUser wraps JWT claims — no entity, no DB. It's used after authentication is
- * already established: "We trust this token. Here's who it represents."
- *
- * <p>Two distinct concepts, two distinct classes. Mixing them would force a DB call on every
- * authenticated request.
- *
- * <p>Accessible via @AuthenticationPrincipal in controllers: @GetMapping("/me") public
- * ResponseEntity<?> getMe( @AuthenticationPrincipal AuthenticatedUser principal) { UUID userId =
- * principal.getUserId(); // no DB call needed for the user's identity }
- */
+/** Current server-side permissions for a verified session. */
 @Getter
 public class AuthenticatedUser implements UserDetails {
 
@@ -55,17 +36,13 @@ public class AuthenticatedUser implements UserDetails {
     this.profileComplete = profileComplete;
   }
 
-  /**
-   * Static factory from TokenClaims — the primary construction path. Called by JwtAuthFilter after
-   * successful token verification.
-   */
-  public static AuthenticatedUser from(TokenClaims claims) {
+  public static AuthenticatedUser from(User user, String tokenId) {
     return new AuthenticatedUser(
-        claims.userId(),
-        claims.email(),
-        claims.roles(),
-        claims.tokenId(),
-        claims.profileComplete());
+        user.getId(),
+        user.getEmail(),
+        Set.copyOf(user.getRoles()),
+        tokenId,
+        user.isProfileComplete());
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -75,6 +52,7 @@ public class AuthenticatedUser implements UserDetails {
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
     return roles.stream()
+        .filter(role -> role != Role.ROLE_ADMIN)
         .map(role -> new SimpleGrantedAuthority(role.name()))
         .collect(Collectors.toSet());
     /*

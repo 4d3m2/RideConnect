@@ -31,9 +31,9 @@ These adapters keep Spring Data interfaces package-private and expose only appli
 
 ### Redis cache
 
-`CacheConfig` defines a Redis-backed cache manager for `UserResponseDto`.
+`CacheConfig` defines a Redis-backed cache manager for [public summaries](users.md). Owner and admin reads bypass the cache. V2 stores administrator grants separately from user roles. Browser sessions and approval checks read PostgreSQL.
 
-- Cache name: `users`
+- Cache name: `public-users-v1`
 - TTL configured by `app.cache.users-ttl-seconds`
 - Keys serialized as strings
 - Values serialized as JSON with a type-safe serializer

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.example.RideConnect.api.exception.UserNotFoundException;
+import com.example.RideConnect.application.dto.response.PublicUserDto;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.User;
@@ -29,23 +30,23 @@ class UserServiceCacheTest {
   @InjectMocks private UserService userService;
 
   @Nested
-  @DisplayName("findOne()")
+  @DisplayName("findPublic()")
   class FindOneTests {
 
     @Test
     @DisplayName("calls repository and maps result on cache miss")
     void callsRepositoryOnCacheMiss() {
       User user = aPassenger();
-      UserResponseDto dto = aPassengerResponse();
 
       when(userRepository.findById(PASSENGER_ID)).thenReturn(Optional.of(user));
-      when(userMapper.toResponse(user)).thenReturn(dto);
 
-      UserResponseDto result = userService.findOne(PASSENGER_ID);
+      PublicUserDto result = userService.findPublic(PASSENGER_ID);
 
-      assertThat(result).isEqualTo(dto);
+      assertThat(result)
+          .isEqualTo(
+              new PublicUserDto(user.getId(), user.getName(), user.getPhoto(), user.getRating()));
       verify(userRepository).findById(PASSENGER_ID);
-      verify(userMapper).toResponse(user);
+      verifyNoInteractions(userMapper);
     }
 
     @Test
@@ -53,10 +54,10 @@ class UserServiceCacheTest {
     void throwsWhenNotFound() {
       when(userRepository.findById(PASSENGER_ID)).thenReturn(Optional.empty());
 
-      assertThatThrownBy(() -> userService.findOne(PASSENGER_ID))
+      assertThatThrownBy(() -> userService.findPublic(PASSENGER_ID))
           .isInstanceOf(UserNotFoundException.class);
 
-      verify(userMapper, never()).toResponse(any());
+      verifyNoInteractions(userMapper);
     }
   }
 

@@ -7,13 +7,12 @@ import static org.mockito.Mockito.*;
 
 import com.example.RideConnect.api.exception.BadRequestException;
 import com.example.RideConnect.api.exception.UserNotFoundException;
-import com.example.RideConnect.application.dto.request.CreateUserRequestDto;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
+import com.example.RideConnect.application.dto.response.AdminUserDto;
 import com.example.RideConnect.application.dto.response.PageResponse;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.User;
-import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
 import java.util.List;
@@ -55,185 +54,8 @@ class UserServiceTest {
    * This means: we test the service's LOGIC, not its dependencies.
    */
 
-  // ═══════════════════════════════════════════════════════════════
-  // CREATE TESTS
-  // ═══════════════════════════════════════════════════════════════
-
   @Nested
-  @DisplayName("create()")
-  class CreateTests {
-
-    private CreateUserRequestDto validPassengerRequest;
-    private User mappedUser;
-    private User savedUser;
-    private UserResponseDto expectedResponse;
-
-    @BeforeEach
-    void setUp() {
-      validPassengerRequest = aCreatePassengerRequest();
-      mappedUser = aPassenger();
-      savedUser = aPassenger();
-      expectedResponse = aPassengerResponse();
-    }
-
-    @Test
-    @DisplayName("should create a passenger successfully")
-    void shouldCreatePassengerSuccessfully() {
-      // ── Arrange ───────────────────────────────────────────
-      when(userRepository.existsByEmail(validPassengerRequest.email())).thenReturn(false);
-      when(userRepository.existsByCin(validPassengerRequest.cin())).thenReturn(false);
-      when(userMapper.toDomain(validPassengerRequest)).thenReturn(mappedUser);
-      when(userRepository.save(mappedUser)).thenReturn(savedUser);
-      when(userMapper.toResponse(savedUser)).thenReturn(expectedResponse);
-
-      // ── Act ───────────────────────────────────────────────
-      UserResponseDto result = userService.create(validPassengerRequest);
-
-      // ── Assert ────────────────────────────────────────────
-      assertThat(result).isNotNull();
-      assertThat(result.id()).isEqualTo(PASSENGER_ID);
-      assertThat(result.email()).isEqualTo("john.doe@example.com");
-      assertThat(result.roles()).containsExactly(Role.ROLE_PASSENGER);
-
-      /*
-       * WHY verify() in addition to assertThat()?
-       *
-       * assertThat() checks the RETURN VALUE — what came back.
-       * verify() checks the INTERACTION — what was called.
-       *
-       * Without verify(save), a bug that returns a hardcoded
-       * response without saving would pass the assertThat() check.
-       * verify() catches that class of bug.
-       */
-      verify(userRepository).save(mappedUser);
-      verify(userMapper).toResponse(savedUser);
-    }
-
-    @Test
-    @DisplayName("should create a driver with license number successfully")
-    void shouldCreateDriverSuccessfully() {
-      // Arrange
-      CreateUserRequestDto driverRequest = aCreateDriverRequest();
-      User mappedDriver = aDriver();
-      User savedDriver = aDriver();
-      UserResponseDto driverResponse = aDriverResponse();
-
-      when(userRepository.existsByEmail(driverRequest.email())).thenReturn(false);
-      when(userRepository.existsByCin(driverRequest.cin())).thenReturn(false);
-      when(userMapper.toDomain(driverRequest)).thenReturn(mappedDriver);
-      when(userRepository.save(mappedDriver)).thenReturn(savedDriver);
-      when(userMapper.toResponse(savedDriver)).thenReturn(driverResponse);
-
-      // Act
-      UserResponseDto result = userService.create(driverRequest);
-
-      // Assert
-      assertThat(result.licenseNumber()).isEqualTo("DRV-2024-001");
-      assertThat(result.roles()).containsExactly(Role.ROLE_DRIVER);
-      verify(userRepository).save(mappedDriver);
-    }
-
-    @Test
-    @DisplayName("should throw BadRequestException when email already exists")
-    void shouldThrowWhenEmailAlreadyExists() {
-      // Arrange
-      when(userRepository.existsByEmail(validPassengerRequest.email()))
-          .thenReturn(true); // ← email exists
-
-      // Act + Assert
-      assertThatThrownBy(() -> userService.create(validPassengerRequest))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining(validPassengerRequest.email());
-
-      /*
-       * Verify the fast-fail behavior:
-       * Once duplicate email is detected, we should NOT:
-       *   - check CIN (wasted work)
-       *   - call the mapper (wasted BCrypt hash)
-       *   - call save (would fail anyway)
-       */
-      verify(userRepository, never()).existsByCin(any());
-      verify(userMapper, never()).toDomain(any());
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("should throw BadRequestException when CIN already exists")
-    void shouldThrowWhenCinAlreadyExists() {
-      // Arrange
-      when(userRepository.existsByEmail(validPassengerRequest.email())).thenReturn(false);
-      when(userRepository.existsByCin(validPassengerRequest.cin()))
-          .thenReturn(true); // ← CIN exists
-
-      // Act + Assert
-      assertThatThrownBy(() -> userService.create(validPassengerRequest))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining(validPassengerRequest.cin());
-
-      // Mapper and save should never be reached
-      verify(userMapper, never()).toDomain(any());
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("should throw BadRequestException when driver has no license number")
-    void shouldThrowWhenDriverHasNoLicense() {
-      // Arrange
-      CreateUserRequestDto noLicenseRequest = aCreateDriverRequestWithoutLicense();
-
-      /*
-       * The mapper returns a driver entity without a license number.
-       * When user.validate() runs inside the service, the domain
-       * throws IllegalStateException.
-       * The service catches it and throws BadRequestException.
-       *
-       * This test verifies that the service correctly translates
-       * domain exceptions into API exceptions — a critical bridge.
-       */
-      User driverWithoutLicense = aDriver();
-      driverWithoutLicense.setLicenseNumber(null); // No license
-
-      when(userRepository.existsByEmail(noLicenseRequest.email())).thenReturn(false);
-      when(userRepository.existsByCin(noLicenseRequest.cin())).thenReturn(false);
-      when(userMapper.toDomain(noLicenseRequest)).thenReturn(driverWithoutLicense);
-
-      // Act + Assert
-      assertThatThrownBy(() -> userService.create(noLicenseRequest))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining("license");
-
-      // Domain rejected it — save should never be called
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("should throw BadRequestException when admin has no salary")
-    void shouldThrowWhenAdminHasNoSalary() {
-      // Arrange
-      CreateUserRequestDto adminRequest = aCreateAdminRequest();
-
-      User adminWithoutSalary = anAdmin();
-      adminWithoutSalary.setSalary(null); // No salary
-
-      when(userRepository.existsByEmail(adminRequest.email())).thenReturn(false);
-      when(userRepository.existsByCin(adminRequest.cin())).thenReturn(false);
-      when(userMapper.toDomain(adminRequest)).thenReturn(adminWithoutSalary);
-
-      // Act + Assert
-      assertThatThrownBy(() -> userService.create(adminRequest))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining("salary");
-
-      verify(userRepository, never()).save(any());
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // FIND ONE TESTS
-  // ═══════════════════════════════════════════════════════════════
-
-  @Nested
-  @DisplayName("findOne()")
+  @DisplayName("findAdmin()")
   class FindOneTests {
 
     @Test
@@ -241,13 +63,13 @@ class UserServiceTest {
     void shouldReturnUserWhenFound() {
       // Arrange
       User passenger = aPassenger();
-      UserResponseDto dto = aPassengerResponse();
+      AdminUserDto dto = adminView(aPassenger());
 
       when(userRepository.findById(PASSENGER_ID)).thenReturn(Optional.of(passenger));
-      when(userMapper.toResponse(passenger)).thenReturn(dto);
+      when(userMapper.toAdmin(passenger)).thenReturn(dto);
 
       // Act
-      UserResponseDto result = userService.findOne(PASSENGER_ID);
+      AdminUserDto result = userService.findAdmin(PASSENGER_ID);
 
       // Assert
       assertThat(result).isNotNull();
@@ -255,7 +77,7 @@ class UserServiceTest {
       assertThat(result.email()).isEqualTo("john.doe@example.com");
 
       verify(userRepository).findById(PASSENGER_ID);
-      verify(userMapper).toResponse(passenger);
+      verify(userMapper).toAdmin(passenger);
     }
 
     @Test
@@ -265,7 +87,7 @@ class UserServiceTest {
       when(userRepository.findById(UNKNOWN_ID)).thenReturn(Optional.empty());
 
       // Act + Assert
-      assertThatThrownBy(() -> userService.findOne(UNKNOWN_ID))
+      assertThatThrownBy(() -> userService.findAdmin(UNKNOWN_ID))
           .isInstanceOf(UserNotFoundException.class)
           .hasMessageContaining(UNKNOWN_ID.toString());
 
@@ -274,7 +96,7 @@ class UserServiceTest {
        * There's nothing to map.
        * This verifies the early exit works correctly.
        */
-      verify(userMapper, never()).toResponse(any());
+      verify(userMapper, never()).toAdmin(any());
     }
   }
 
@@ -291,7 +113,7 @@ class UserServiceTest {
     void shouldReturnPaginatedUsers() {
       // Arrange
       List<User> users = List.of(aPassenger(), aDriver());
-      List<UserResponseDto> dtos = List.of(aPassengerResponse(), aDriverResponse());
+      List<AdminUserDto> dtos = List.of(adminView(aPassenger()), adminView(aDriver()));
 
       Page<User> userPage =
           new PageImpl<>(
@@ -301,10 +123,10 @@ class UserServiceTest {
               );
 
       when(userRepository.findAll(any(Pageable.class))).thenReturn(userPage);
-      when(userMapper.toResponseList(users)).thenReturn(dtos);
+      when(userMapper.toAdminList(users)).thenReturn(dtos);
 
       // Act
-      PageResponse<UserResponseDto> result = userService.findAll(0, 20);
+      PageResponse<AdminUserDto> result = userService.findAll(0, 20);
 
       // Assert
       assertThat(result).isNotNull();
@@ -320,7 +142,7 @@ class UserServiceTest {
       // Arrange
       Page<User> emptyPage = Page.empty();
       when(userRepository.findAll(any(Pageable.class))).thenReturn(emptyPage);
-      when(userMapper.toResponseList(any())).thenReturn(List.of());
+      when(userMapper.toAdminList(any())).thenReturn(List.of());
 
       // Act
       userService.findAll(0, 999); // Requests 999 — should be capped at 100
@@ -340,10 +162,10 @@ class UserServiceTest {
     void shouldReturnEmptyPageWhenNoUsers() {
       // Arrange
       when(userRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
-      when(userMapper.toResponseList(any())).thenReturn(List.of());
+      when(userMapper.toAdminList(any())).thenReturn(List.of());
 
       // Act
-      PageResponse<UserResponseDto> result = userService.findAll(0, 20);
+      PageResponse<AdminUserDto> result = userService.findAll(0, 20);
 
       // Assert
       assertThat(result.content()).isEmpty();
@@ -382,12 +204,8 @@ class UserServiceTest {
               null,
               true,
               true,
-              existingUser.getCin(),
               UserStatus.ACTIVE,
-              existingUser.getRoles(),
               existingUser.getRating(),
-              null,
-              null,
               existingUser.getCreatedAt(),
               existingUser.getUpdatedAt());
 
@@ -518,48 +336,6 @@ class UserServiceTest {
 
       // The already-deleted user should not be saved again
       verify(userRepository, never()).save(any());
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // FIND BY ROLE TESTS
-  // ═══════════════════════════════════════════════════════════════
-
-  @Nested
-  @DisplayName("findAllByRole()")
-  class FindAllByRoleTests {
-
-    @Test
-    @DisplayName("should return all drivers")
-    void shouldReturnAllDrivers() {
-      // Arrange
-      List<User> drivers = List.of(aDriver());
-      List<UserResponseDto> driverDtos = List.of(aDriverResponse());
-
-      when(userRepository.findAllByRole(Role.ROLE_DRIVER)).thenReturn(drivers);
-      when(userMapper.toResponseList(drivers)).thenReturn(driverDtos);
-
-      // Act
-      List<UserResponseDto> result = userService.findAllByRole(Role.ROLE_DRIVER);
-
-      // Assert
-      assertThat(result).hasSize(1);
-      assertThat(result.get(0).roles()).contains(Role.ROLE_DRIVER);
-    }
-
-    @Test
-    @DisplayName("should return empty list when no users have the role")
-    void shouldReturnEmptyListWhenNoUsersWithRole() {
-      // Arrange
-      when(userRepository.findAllByRole(Role.ROLE_ADMIN)).thenReturn(List.of());
-      when(userMapper.toResponseList(List.of())).thenReturn(List.of());
-
-      // Act
-      List<UserResponseDto> result = userService.findAllByRole(Role.ROLE_ADMIN);
-
-      // Assert
-      assertThat(result).isEmpty();
-      // No exception — empty list is a valid successful response
     }
   }
 }

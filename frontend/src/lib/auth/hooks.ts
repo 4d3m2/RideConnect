@@ -2,7 +2,7 @@
 
 import { useContext } from 'react';
 import { AuthContext } from './context';
-import { AuthContextType, User, UserRole } from '@/lib/types/auth';
+import { AuthContextType, User } from '@/lib/types/auth';
 
 /**
  * Primary hook — access all auth state and operations.
@@ -19,40 +19,6 @@ export function useAuth(): AuthContextType {
   }
 
   return context;
-}
-
-/**
- * Returns true if the current user has ALL of the specified roles.
- *
- * backend: user.roles is an array (serialized from Set<Role>)
- *
- * Usage:
- *   useHasRole('ROLE_DRIVER')                          → single role
- *   useHasRole(['ROLE_DRIVER', 'ROLE_PASSENGER'])      → must have both
- */
-export function useHasRole(requiredRole: UserRole | UserRole[]): boolean {
-  const { user } = useAuth();
-  if (!user) return false;
-
-  const userRoles = user.roles; // string[]
-
-  if (Array.isArray(requiredRole)) {
-    return requiredRole.every(role => userRoles.includes(role));
-  }
-
-  return userRoles.includes(requiredRole);
-}
-
-/**
- * Returns true if the current user has AT LEAST ONE of the specified roles.
- *
- * Usage:
- *   useHasAnyRole(['ROLE_DRIVER', 'ROLE_ADMIN'])  → driver OR admin
- */
-export function useHasAnyRole(roles: UserRole[]): boolean {
-  const { user } = useAuth();
-  if (!user) return false;
-  return roles.some(role => user.roles.includes(role));
 }
 
 /**

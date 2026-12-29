@@ -10,12 +10,8 @@ public class ErrorMessages {
 
     private VALIDATION() {}
 
-    public static String DUPLICATE_EMAIL(String email) {
-      return "Email already registered: " + email;
-    }
-
-    public static String DUPLICATE_CIN(String cin) {
-      return "CIN already registered: " + cin;
+    public static String DUPLICATE_EMAIL() {
+      return "Email already registered.";
     }
 
     public static String DUPLICATE_CIN() {
@@ -24,10 +20,6 @@ public class ErrorMessages {
 
     public static String INVALID_LICENSE(UUID id) {
       return "Driver must have a valid license number. userId=" + id;
-    }
-
-    public static String INVALID_SALARY(UUID id) {
-      return "Admin must have a positive salary defined. userId=" + id;
     }
 
     public static String INVALID_ROLE(UUID id) {
@@ -64,10 +56,6 @@ public class ErrorMessages {
 
     public static String NON_DRIVER_VALIDATION(String role) {
       return "validateDriver() called on non-driver user. Role=" + role;
-    }
-
-    public static String NON_ADMIN_VALIDATION(String role) {
-      return "validateAdmin() called on non-admin user. Role=" + role;
     }
   }
 

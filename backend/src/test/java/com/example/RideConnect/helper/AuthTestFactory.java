@@ -127,7 +127,6 @@ public final class AuthTestFactory {
         .email("john@example.com")
         .phone("+21612345678")
         .password("SecureP@ss1")
-        .roles(Set.of(Role.ROLE_PASSENGER))
         .build();
   }
 

@@ -45,14 +45,14 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 1. Duplicate email check
 2. Duplicate CIN check
 3. Build `User` domain entity with:
-   - `authProvider = LOCAL`
+   - `authProvider = LOCAL` with passenger access only
    - `status = PENDING`
    - `verified = false`
 4. Domain validation for required fields and role-specific rules
 5. Persist the user
 6. Generate an email verification token
 7. Hash the token and store it on the user
-8. Send verification email asynchronously via `EmailService`
+8. Enqueue verification mail for the worker
 
 The registration response is a generic success message, not tokens.
 
@@ -85,8 +85,6 @@ This flow prevents leaking verification state and does not reveal whether the to
 
 - Access token:
   - `sub` = userId
-  - `email`
-  - `roles`
   - `tokenId`
   - `iat`, `exp`
 - Refresh token:
@@ -98,11 +96,11 @@ The token pair uses separate signing secrets for access and refresh tokens.
 
 ### Refresh
 
-`AuthService.refresh(RefreshRequestDto)` implements refresh token rotation and reuse detection:
+`AuthService.refresh(String)` implements refresh token rotation and reuse detection:
 
 1. Verify refresh token signature and expiry with `JwtService.verifyRefreshToken`
 2. Find the stored refresh token row including revoked tokens
-3. If the token is revoked or missing, revoke all sessions for the user
+3. Reject missing tokens. A revoked token triggers an attempt to revoke all sessions.
 4. Compare the stored hash with `JwtService.hashToken(rawRefreshToken)`
 5. If the hash does not match, revoke all sessions
 6. Revoke the old refresh token row
@@ -158,9 +156,9 @@ This design protects against reused reset tokens and forces session invalidation
 
 - Short-lived: `app.jwt.access-token-ttl` (default 900000 ms / 15 min)
 - Signed with `app.jwt.access-secret`
-- Contains `email`, `roles`, and `tokenId`
+- Contains the account subject, tokenId, issued-at and expiry timestamps
 - Verified on each request by `JwtAuthFilter`
-- Used to populate `AuthenticatedUser` without a DB call
+- Identifies the account and live session loaded from PostgreSQL
 
 ### Refresh Token
 
@@ -169,7 +167,7 @@ This design protects against reused reset tokens and forces session invalidation
 - Minimal payload: only `userId` and `tokenId`
 - Stored in DB as SHA-256 hash in `RefreshToken.tokenHash`
 - Rotated on each refresh request
-- Revoked on logout or reuse detection
+- Logout revokes the current session. Commit behavior for failed refresh and reuse is under review in A2.
 
 ### Token Hashing
 
@@ -184,7 +182,7 @@ This design protects against reused reset tokens and forces session invalidation
 - Extracts `Authorization: Bearer ...`
 - Validates the access token signature and expiry
 - Returns a consistent JSON 401 response when invalid
-- Builds `AuthenticatedUser` from verified claims
+- Builds `AuthenticatedUser` from the live account and verified session ID
 - Skips auth endpoints and OAuth2 flows
 - Allows public endpoints to operate anonymously
 
@@ -246,13 +244,7 @@ On OAuth2 callback:
 - Issues an access token + refresh token
 - Persists the refresh token row
 - Redirects the browser to `app.oauth2.redirect-uri`
-- Appends tokens as URL parameters:
-  - `accessToken`
-  - `refreshToken`
-  - `tokenType=Bearer`
-  - `expiresIn`
-
-The frontend is responsible for removing tokens from the URL after receipt.
+- Sets HttpOnly cookies and signals success via `oauth2=success`. The frontend requests the owner view from `/api/v1/users/me`.
 
 ### Failure Handling
 
@@ -273,7 +265,7 @@ Important auth fields:
 - `providerId`: external provider ID for OAuth2 users
 - `verified`: whether the user completed email verification
 - `status`: `ACTIVE`, `PENDING`, `SUSPENDED`, `DELETED`
-- `roles`: granted roles such as `ROLE_PASSENGER`, `ROLE_DRIVER`, `ROLE_ADMIN`
+- Internal roles track passenger and driver access. Only a separate operator grant allows administration.
 - `verificationTokenHash`, `verificationTokenExpiry`: used for email verification
 - `password`: nullable for OAuth2 accounts
 
@@ -315,18 +307,17 @@ Required fields:
 - `email`
 - `phone`
 - `password`
-- `roles`
 
-Optional fields include `address`, `licenseNumber`, `salary`, `photo`, but some are validated based on role.
+Only address and photo are optional. Clients cannot supply role, license, salary or verification fields. See [account permissions and response fields](users.md).
 
 ### LoginRequestDto
 
 - `email`
 - `password`
 
-### RefreshRequestDto
+### Refresh
 
-- `refreshToken`
+The refresh cookie supplies the token. Login and refresh return the [owner view](users.md).
 
 ### ChangePasswordRequestDto
 
@@ -337,13 +328,6 @@ Optional fields include `address`, `licenseNumber`, `salary`, `photo`, but some 
 
 - `token`
 - `newPassword`
-
-### AuthTokensResponseDto
-
-- `accessToken`
-- `refreshToken`
-- `tokenType` (`Bearer`)
-- `expiresIn` (seconds)
 
 ## Configuration
 
@@ -369,12 +353,7 @@ Google OAuth2 settings are loaded from environment variables:
 
 ## Email Sending
 
-`EmailService` is currently a stub implementation:
-
-- `sendVerificationEmail()` logs a verification link
-- `sendPasswordResetEmail()` logs a reset link
-
-Real email delivery is planned via Spring Mail, but the API flow and token generation are already implemented.
+The Redis queue feeds the mail worker. Use synthetic settings and a disabled worker for tests. Delivery guarantees and recovery are pending Phase 3 A3.
 
 ## Security Principles and Design Choices
 
@@ -385,7 +364,7 @@ Real email delivery is planned via Spring Mail, but the API flow and token gener
 - Enforce email verification before login for LOCAL users
 - Protect against user enumeration and timing attacks
 - Handle OAuth2 email conflicts explicitly rather than auto-linking accounts
-- Use `AuthenticatedUser` principal built from JWT claims to avoid a DB lookup for each request
+- Use current permissions from PostgreSQL. Ignore any historical role claim.
 - Use `UserDetailsServiceImpl` only for credential authentication, not for JWT bearer requests
 
 ## Important Notes

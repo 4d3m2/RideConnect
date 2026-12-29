@@ -25,7 +25,6 @@ export const USER_ENDPOINTS = {
   BY_ID:            (id: string) => `/api/v1/users/${id}`,
   COMPLETE_PROFILE: (id: string) => `/api/v1/users/${id}/complete-profile`,
   ALL:              '/api/v1/users',
-  BY_ROLE:          (role: string) => `/api/v1/users/role/${role}`,
 } as const;
 
 // ─────────────────────────────────────────────────────────────────
@@ -39,21 +38,6 @@ export const OAUTH_ENDPOINTS = {
   GITHUB:   '/oauth2/authorize/github',
 
   CALLBACK: `${typeof window !== 'undefined' ? window.location.origin : ''}/oauth2/callback`,
-} as const;
-
-// ─────────────────────────────────────────────────────────────────
-// ROLES
-// ─────────────────────────────────────────────────────────────────
-export const USER_ROLES = {
-  PASSENGER: 'ROLE_PASSENGER',
-  DRIVER:    'ROLE_DRIVER',
-  ADMIN:     'ROLE_ADMIN',
-} as const;
-
-export const ROLE_DISPLAY_NAMES: Record<string, string> = {
-  ROLE_PASSENGER: 'Passenger',
-  ROLE_DRIVER:    'Driver',
-  ROLE_ADMIN:     'Admin',
 } as const;
 
 // ─────────────────────────────────────────────────────────────────

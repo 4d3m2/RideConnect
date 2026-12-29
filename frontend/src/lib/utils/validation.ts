@@ -36,9 +36,6 @@ export const registerSchema = z
         'Password must contain at least one special character'
       ),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
-    role: z
-      .enum(['ROLE_PASSENGER', 'ROLE_DRIVER', 'ROLE_ADMIN'])
-      .default('ROLE_PASSENGER'),
     phoneNumber: z
       .string()
       .regex(/^\+?[0-9\s\-()]{10,}$/, 'Invalid phone number')

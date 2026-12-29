@@ -31,4 +31,5 @@ public record CompleteProfileRequestDto(
     @NotNull(message = "Sex is required") Sex sex,
 
     // Optional — doesn't block completion
-    String address) {}
+    @Size(max = 255) String address)
+    implements AccountWrite {}

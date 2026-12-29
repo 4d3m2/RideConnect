@@ -1,10 +1,3 @@
-import { USER_ROLES } from '@/lib/constants/auth';
-
-// ─────────────────────────────────────────────────────────────────
-// DOMAIN TYPES — match backend field names exactly
-// ─────────────────────────────────────────────────────────────────
-
-export type UserRole   = typeof USER_ROLES[keyof typeof USER_ROLES];
 export type UserStatus = 'ACTIVE' | 'PENDING' | 'SUSPENDED' | 'DELETED';
 export type AuthProvider = 'LOCAL' | 'GOOGLE' | 'GITHUB';
 
@@ -20,17 +13,13 @@ export interface User {
   age:             number;
   sex:             string | null;
   address:         string | null;
-  cin:             string;
   email:           string;
   phone:           string;
   photo:           string | null;
   verified:        boolean;    
   profileComplete: boolean;
   status:          UserStatus;
-  roles:           UserRole[];
   rating:          number | null;
-  licenseNumber:   string | null;
-  salary:          number | null;
   createdAt:       string;
   updatedAt:       string;
 }
@@ -83,11 +72,8 @@ export interface RegisterRequest {
   cin:            string;
   birthDate:      string;    // ISO 8601: "1990-05-15"
   sex:            string;
-  roles:          UserRole[];
   address?:       string;
   photo?:         string;
-  licenseNumber?: string;    // required when roles includes ROLE_DRIVER
-  salary?:        number;    // required when roles includes ROLE_ADMIN
 }
 
 export interface CompleteProfileRequest {

@@ -1,7 +1,7 @@
 package com.example.RideConnect.helper;
 
-import com.example.RideConnect.application.dto.request.CreateUserRequestDto;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
+import com.example.RideConnect.application.dto.response.AdminUserDto;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.Role;
@@ -145,66 +145,6 @@ public final class UserTestFactory {
   // REQUEST DTOs
   // ═══════════════════════════════════════════════════════════════
 
-  public static CreateUserRequestDto aCreatePassengerRequest() {
-    return CreateUserRequestDto.builder()
-        .name("John")
-        .lastname("Doe")
-        .birthDate(LocalDate.of(1990, 5, 15))
-        .sex(Sex.MALE)
-        .cin("12345678")
-        .address("123 Main St")
-        .email("john.doe@example.com")
-        .phone("+21612345678")
-        .password("SecureP@ss1")
-        .roles(Set.of(Role.ROLE_PASSENGER))
-        .build();
-  }
-
-  public static CreateUserRequestDto aCreateDriverRequest() {
-    return CreateUserRequestDto.builder()
-        .name("Jane")
-        .lastname("Driver")
-        .birthDate(LocalDate.of(1988, 3, 20))
-        .sex(Sex.FEMALE)
-        .cin("87654321")
-        .email("jane.driver@example.com")
-        .phone("+21698765432")
-        .password("SecureP@ss1")
-        .roles(Set.of(Role.ROLE_DRIVER))
-        .licenseNumber("DRV-2024-001")
-        .build();
-  }
-
-  public static CreateUserRequestDto aCreateDriverRequestWithoutLicense() {
-    return CreateUserRequestDto.builder()
-        .name("Jane")
-        .lastname("Driver")
-        .birthDate(LocalDate.of(1988, 3, 20))
-        .sex(Sex.FEMALE)
-        .cin("87654321")
-        .email("jane.driver@example.com")
-        .phone("+21698765432")
-        .password("SecureP@ss1")
-        .roles(Set.of(Role.ROLE_DRIVER))
-        // licenseNumber intentionally omitted
-        .build();
-  }
-
-  public static CreateUserRequestDto aCreateAdminRequest() {
-    return CreateUserRequestDto.builder()
-        .name("Super")
-        .lastname("Admin")
-        .birthDate(LocalDate.of(1980, 1, 1))
-        .sex(Sex.MALE)
-        .cin("00000001")
-        .email("admin@example.com")
-        .phone("+21600000001")
-        .password("SecureP@ss1")
-        .roles(Set.of(Role.ROLE_ADMIN))
-        .salary(BigDecimal.valueOf(5000.00))
-        .build();
-  }
-
   public static UpdateUserRequestDto anUpdateRequest() {
     return UpdateUserRequestDto.builder()
         .name("Jonathan")
@@ -232,38 +172,21 @@ public final class UserTestFactory {
         user.getPhoto(),
         user.isVerified(),
         user.isProfileComplete(),
-        user.getCin(),
         user.getStatus(),
-        user.getRoles(),
         user.getRating(),
-        user.getLicenseNumber(),
-        user.getSalary(),
         user.getCreatedAt(),
         user.getUpdatedAt());
   }
 
-  public static UserResponseDto aDriverResponse() {
-    User user = aDriver();
-    return new UserResponseDto(
+  public static AdminUserDto adminView(User user) {
+    return new AdminUserDto(
         user.getId(),
         user.getName(),
         user.getLastname(),
-        user.getBirthDate(),
-        user.getAge(),
-        user.getSex(),
-        user.getAddress(),
         user.getEmail(),
-        user.getPhone(),
-        user.getPhoto(),
         user.isVerified(),
         user.isProfileComplete(),
-        user.getCin(),
         user.getStatus(),
-        user.getRoles(),
-        user.getRating(),
-        user.getLicenseNumber(),
-        user.getSalary(),
-        user.getCreatedAt(),
-        user.getUpdatedAt());
+        user.getLicenseNumber());
   }
 }

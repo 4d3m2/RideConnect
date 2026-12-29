@@ -12,7 +12,6 @@ This directory contains the complete authentication system for the RideConnect f
 
 2. **Hooks (`hooks.ts`)**
    - `useAuth()`: Main hook to access auth context
-   - `useHasRole()`: Check if user has specific role(s)
    - `useIsAuthenticated()`: Check if user is logged in
    - `useUser()`: Get current user object
    - `useAuthLoading()`: Check if auth is initializing
@@ -59,38 +58,11 @@ export default function ProtectedPage() {
 }
 ```
 
-### Role-Based Access
-```tsx
-'use client';
-import { RoleGuard } from '@/components/guards/RoleGuard';
+### Account permissions
 
-export default function DriverOnlyPage() {
-  return (
-    <RoleGuard requiredRole="ROLE_DRIVER">
-      <DriverContent />
-    </RoleGuard>
-  );
-}
-```
+The [account contract](../../../../backend/src/main/java/com/example/RideConnect/docs/users.md) defines the owner view used by login, refresh and the dashboard. Never request, display or store role assignments. Signup always creates a passenger. Administrative grants require a server operator.
 
-### Access Auth State
-```tsx
-'use client';
-import { useAuth, useUser, useHasRole } from '@/lib/auth/hooks';
-
-function MyComponent() {
-  const { user, isAuthenticated, logout } = useAuth();
-  const isDriver = useHasRole('ROLE_DRIVER');
-  const currentUser = useUser();
-
-  return (
-    <div>
-      {isAuthenticated && <p>Hello {user?.firstName}</p>}
-      {isDriver && <p>You are a driver</p>}
-    </div>
-  );
-}
-```
+At first publication the trip client will show `DriverLicensePrompt` only when the server requires a license. Supply the number to the same publication request. Cancel without submitting. The component is tested in isolation while the trip route is pending.
 
 ### Manual Login
 ```tsx
@@ -106,32 +78,7 @@ try {
 
 ## Environment Configuration
 
-Create a `.env.local` file in the project root:
-
-```env
-# Backend API URL (required)
-NEXT_PUBLIC_API_URL=http://localhost:8080
-
-# Google OAuth (optional)
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_client_id
-
-# GitHub OAuth (optional)
-NEXT_PUBLIC_GITHUB_CLIENT_ID=your_client_id
-```
-
-## API Integration
-
-All auth endpoints are configured in `../constants/auth.ts`. Adjust the endpoints to match your backend API:
-
-```typescript
-export const AUTH_ENDPOINTS = {
-  LOGIN: '/api/v1/auth/login',
-  REGISTER: '/api/v1/auth/register',
-  REFRESH_TOKEN: '/api/v1/auth/refresh-token',
-  LOGOUT: '/api/v1/auth/logout',
-  // ... more endpoints
-}
-```
+Use the [local launcher](../../../../LOCAL_DEVELOPMENT.md#isolated-development-services). Only public settings belong in Next.js. OAuth credentials stay on the server.
 
 ## Error Handling
 
@@ -195,36 +142,20 @@ export function useNewMethod() {
 }
 ```
 
-### Adding a New OAuth Provider
-
-1. Add configuration in `../constants/auth.ts`:
-```typescript
-OAUTH_CONFIG = {
-  // ... existing providers
-  PROVIDER_NAME: {
-    clientId: process.env.NEXT_PUBLIC_PROVIDER_CLIENT_ID,
-    redirectUri: `...`,
-  }
-}
-```
-
-2. Add OAuth handler in `components/auth/OAuthButtons.tsx`
-3. Add API method in `../api/auth.ts`
-
 ## Testing
 
 The auth system can be tested with:
 
 1. **Login Flow**: Email/password or OAuth
 2. **Protected Routes**: Verify AuthGuard redirects unauthenticated users
-3. **Role-Based Access**: Verify RoleGuard restricts access appropriately
+3. **Account privacy** Check signup payloads and the dashboard for omitted permissions and sensitive fields
 4. **Session Refresh**: Manually expire token and verify automatic refresh
 5. **Logout**: Verify session is cleared and user is redirected
 
 ## Best Practices
 
 1. **Always use `useAuth()` inside AuthProvider**: Place AuthProvider in root layout
-2. **Protect sensitive routes**: Wrap with `AuthGuard` and/or `RoleGuard`
+2. **Protect sensitive routes**: Use `AuthGuard` for navigation. The backend enforces authorization.
 3. **Clear errors**: Call `clearError()` after displaying error to user
 4. **Handle async state**: Check `isLoading` before rendering content
 5. **Validate on backend**: Never trust client-side validation alone
@@ -242,7 +173,7 @@ The auth system can be tested with:
 - Ensure cookies are being sent with requests
 
 ### OAuth not working
-- Verify `NEXT_PUBLIC_*_CLIENT_ID` environment variables are set
+- Check the public Google visibility flag and backend configuration
 - Check that redirect URI matches OAuth provider configuration
 - Verify backend OAuth endpoint implementation
 

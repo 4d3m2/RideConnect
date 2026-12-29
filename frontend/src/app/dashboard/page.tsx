@@ -12,20 +12,16 @@ import {
 } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ROLE_DISPLAY_NAMES } from '@/lib/constants/auth';
 import {
   LogOut,
   User,
   Mail,
   Phone,
   Calendar,
-  IdCard,
   MapPin,
   Cake,
   VenusAndMars,
   BadgeCheck,
-  Car,
-  DollarSign,
   AlertCircle,
 } from 'lucide-react';
 
@@ -46,19 +42,8 @@ function DashboardContent() {
     ? `${user.name || ''} ${user.lastname || ''}`.trim() || 'N/A'
     : 'N/A';
 
-  // Helper to get display roles
-  const roleDisplay = user?.roles?.length
-    ? user.roles
-        .map((role: string) => ROLE_DISPLAY_NAMES[role] || role)
-        .join(', ')
-    : 'No roles assigned';
-
   // Check if profile is complete
   const isProfileComplete = user?.profileComplete === true;
-
-  // Check if user is driver or admin (only relevant if profile complete)
-  const isDriver = isProfileComplete && user?.roles?.includes('ROLE_DRIVER');
-  const isAdmin = isProfileComplete && user?.roles?.includes('ROLE_ADMIN');
 
   // Format date
   const formatDate = (dateString?: string | null) => {
@@ -161,14 +146,6 @@ function DashboardContent() {
                 </p>
               </div>
 
-              {/* Account Type (Roles) - always show */}
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Account Type
-                </p>
-                <p className="text-lg font-semibold">{roleDisplay}</p>
-              </div>
-
               {/* Member Since - always show */}
               <div className="space-y-2">
                 <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
@@ -222,17 +199,6 @@ function DashboardContent() {
                     </p>
                   </div>
 
-                  {/* CIN */}
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                      <IdCard className="h-4 w-4" />
-                      CIN
-                    </p>
-                    <p className="text-lg font-semibold">
-                      {user?.cin || 'N/A'}
-                    </p>
-                  </div>
-
                   {/* Address */}
                   <div className="space-y-2">
                     <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
@@ -243,34 +209,6 @@ function DashboardContent() {
                       {user?.address || 'N/A'}
                     </p>
                   </div>
-
-                  {/* License Number (Driver only) */}
-                  {isDriver && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                        <Car className="h-4 w-4" />
-                        License Number
-                      </p>
-                      <p className="text-lg font-semibold">
-                        {user?.licenseNumber || 'N/A'}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Salary (Admin only) */}
-                  {isAdmin && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                        <DollarSign className="h-4 w-4" />
-                        Salary
-                      </p>
-                      <p className="text-lg font-semibold">
-                        {user?.salary
-                          ? `$${user.salary.toLocaleString()}`
-                          : 'N/A'}
-                      </p>
-                    </div>
-                  )}
                 </>
               )}
             </div>

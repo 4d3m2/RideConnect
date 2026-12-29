@@ -4,6 +4,7 @@ import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.common.logging.ErrorMessages;
 import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.domain.entity.User;
+import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
 import java.util.Collection;
 import lombok.RequiredArgsConstructor;
@@ -89,7 +90,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
      */
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-      return user.getRoles().stream().map(role -> new SimpleGrantedAuthority(role.name())).toList();
+      return user.getRoles().stream()
+          .filter(role -> role != Role.ROLE_ADMIN)
+          .map(role -> new SimpleGrantedAuthority(role.name()))
+          .toList();
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.example.RideConnect.infrastructure.persistence;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +22,16 @@ import org.springframework.data.repository.query.Param;
  */
 interface SpringDataUserRepository extends JpaRepository<User, UUID> {
 
+  @Query(
+      """
+    select u from RefreshToken t join t.user u
+    where t.tokenId = :tokenId and u.id = :userId and t.revoked = false and t.expiresAt > :now
+    """)
+  Optional<User> findSessionUser(
+      @Param("userId") UUID userId,
+      @Param("tokenId") String tokenId,
+      @Param("now") LocalDateTime now);
+
   Optional<User> findByEmail(String email);
 
   Optional<User> findByCin(String cin);
@@ -28,8 +39,6 @@ interface SpringDataUserRepository extends JpaRepository<User, UUID> {
   boolean existsByEmail(String email);
 
   boolean existsByCin(String cin);
-
-  List<User> findAllByRolesContaining(Role role);
 
   /**
    * Finds all active, verified users with a specific role.
