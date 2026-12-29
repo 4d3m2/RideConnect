@@ -28,3 +28,11 @@ The maintainer approved integrating security work into [A2–A5](ROADMAP.md#phas
 The documentation branch `docs/security-roadmap` starts at `3140e2c`. GitHub PR and commit metadata, `git show -s --format='%H %T' 4dd5c2f` and `gh run view 52518733501` confirmed the A1 integration above. Local and remote main matched. Preserved master at `a8d2773`. Checked local Markdown targets and headings, roadmap order, task status and `git diff --check`. No application changes or runtime tests in this planning update.
 
 Published the plan in [PR #11](https://github.com/4d3m2/RideConnect/pull/11), open at handoff. Check `gh pr checks 11` on its latest revision and verify the resulting main push after integration. Start A2.1 by observing committed session state in a separate PostgreSQL transaction after each refresh outcome. Keep the grant maintenance window until the concurrent issuance cases are verified. No A2 or Phase 3.5 checks have been marked complete.
+
+## A2.1 · 2026-12-29
+
+GitHub CLI read-back confirmed [#11](https://github.com/4d3m2/RideConnect/pull/11) squash merged onto `3140e2c` as `5587e8f`. PR head `f1b9a6b` and main share tree `7b1ce09`. [Main push CI passed](https://github.com/4d3m2/RideConnect/actions/runs/52524953869). Local work on `fix/session-rotation` starts there. No new PR. Preserve master at `a8d2773`.
+
+[SessionIT](../../backend/src/test/java/com/example/RideConnect/SessionIT.java) initially failed seven of nine PostgreSQL cases, including two successful rotations and rolled-back replay revocation. [ADR 0004](adr/0004-session-lifecycle.md) records V3 rollout and tradeoffs. Independent observations now cover the concurrent winner and subsequent account-wide rejection, rollback, stale-device logout, password change during refresh, reset replay, suspension and reactivation, operator SQL blocked by concurrent sign-in and rotation for both grant and revoke, and provider rechecks. V1 and V2 unchanged. Replaying an old credential can force another sign-in. The grant window remains necessary on older deployments.
+
+Java 21 with only HOME and PATH inherited, synthetic test profile, disposable PostgreSQL 16 and Redis 7, disabled delivery and loopback OAuth. In backend, `./mvnw -o -B -ntp clean spotless:apply spotless:check verify` passed 73 unit/context and 21 integration tests. Root `bash scripts/ci/check-package.sh` passed.

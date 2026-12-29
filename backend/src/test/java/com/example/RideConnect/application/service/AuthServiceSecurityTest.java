@@ -58,7 +58,8 @@ class AuthServiceSecurityTest {
       User user = aLocalUser();
       ChangePasswordRequestDto request = aChangePasswordRequest();
 
-      when(userRepository.findById(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.findSessionUser(LOCAL_USER_ID, TOKEN_ID)).thenReturn(Optional.of(user));
       when(passwordEncoder.matches(request.currentPassword(), user.getPassword())).thenReturn(true);
       when(passwordEncoder.encode(request.newPassword())).thenReturn("$2a$10$newHashedPassword");
       when(userRepository.save(user)).thenReturn(user);
@@ -86,7 +87,8 @@ class AuthServiceSecurityTest {
     void shouldThrowWhenCurrentPasswordIsWrong() {
       // Arrange
       User user = aLocalUser();
-      when(userRepository.findById(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.findSessionUser(LOCAL_USER_ID, TOKEN_ID)).thenReturn(Optional.of(user));
       when(passwordEncoder.matches(anyString(), eq(user.getPassword()))).thenReturn(false);
 
       // Act + Assert
@@ -106,7 +108,9 @@ class AuthServiceSecurityTest {
     void shouldThrowForOAuth2User() {
       // Arrange
       User oauthUser = anOAuth2User();
-      when(userRepository.findById(OAUTH2_USER_ID)).thenReturn(Optional.of(oauthUser));
+      when(userRepository.lockAccount(OAUTH2_USER_ID)).thenReturn(Optional.of(oauthUser));
+      when(userRepository.findSessionUser(OAUTH2_USER_ID, TOKEN_ID))
+          .thenReturn(Optional.of(oauthUser));
 
       // Act + Assert
       assertThatThrownBy(
@@ -238,9 +242,10 @@ class AuthServiceSecurityTest {
       String rawToken = "valid-raw-token";
 
       when(jwtService.hashToken(rawToken)).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(user));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.of(resetToken));
-      when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
       when(passwordEncoder.encode(anyString())).thenReturn("$2a$10$newHash");
       when(userRepository.save(user)).thenReturn(user);
       when(passwordResetTokenRepository.save(resetToken)).thenReturn(resetToken);
@@ -272,6 +277,7 @@ class AuthServiceSecurityTest {
     @DisplayName("should throw when token not found")
     void shouldThrowWhenTokenNotFound() {
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(aLocalUser()));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.empty());
 
@@ -292,6 +298,7 @@ class AuthServiceSecurityTest {
       PasswordResetToken usedToken = aUsedResetToken(user);
 
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(aLocalUser()));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.of(usedToken));
       when(refreshTokenRepository.revokeAllForUser(user.getId())).thenReturn(2);
@@ -326,6 +333,7 @@ class AuthServiceSecurityTest {
       PasswordResetToken expiredToken = anExpiredResetToken(user);
 
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(aLocalUser()));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.of(expiredToken));
 

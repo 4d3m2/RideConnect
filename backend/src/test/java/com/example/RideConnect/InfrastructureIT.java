@@ -4,13 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.example.RideConnect.application.port.RefreshTokenRepository;
-import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.domain.entity.RefreshToken;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.helper.AuthTestFactory;
 import com.example.RideConnect.helper.UserTestFactory;
-import com.example.RideConnect.infrastructure.security.jwt.JwtService;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -24,60 +22,18 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@Testcontainers
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
-@TestPropertySource(
-    locations = "classpath:application-test.properties",
-    properties = {
-      "server.address=127.0.0.1",
-      "spring.datasource.driver-class-name=org.postgresql.Driver",
-      "spring.jpa.hibernate.ddl-auto=validate",
-      "spring.flyway.enabled=true",
-      "spring.flyway.baseline-on-migrate=false",
-      "spring.cache.type=redis"
-    })
-class InfrastructureIT {
-  @Container
-  static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
-
-  @Container
-  static final GenericContainer<?> redis =
-      new GenericContainer<>("redis:7-alpine")
-          .withCommand("redis-server", "--requirepass", "synthetic")
-          .withExposedPorts(6379);
-
-  @DynamicPropertySource
-  static void connections(DynamicPropertyRegistry properties) {
-    properties.add("spring.datasource.url", postgres::getJdbcUrl);
-    properties.add("spring.datasource.username", postgres::getUsername);
-    properties.add("spring.datasource.password", postgres::getPassword);
-    properties.add("spring.data.redis.host", redis::getHost);
-    properties.add("spring.data.redis.port", redis::getFirstMappedPort);
-  }
-
+class InfrastructureIT extends PostgresFixture {
   @Test
   void migratesEmptyDatabaseBeforeHibernateValidation(@Autowired Flyway flyway) {
     flyway.validate();
     assertThat(flyway.info().applied())
         .extracting(m -> m.getScript())
-        .containsExactly("V1__initial_schema.sql", "V2__admin_grants.sql");
+        .containsExactly(
+            "V1__initial_schema.sql", "V2__admin_grants.sql", "V3__session_lifecycle.sql");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
@@ -85,11 +41,6 @@ class InfrastructureIT {
   int port;
 
   @Autowired ObjectMapper json;
-  @Autowired UserRepository accounts;
-  @Autowired JwtService jwt;
-  @Autowired StringRedisTemplate cache;
-  @Autowired JdbcTemplate database;
-
   private static final String[] PUBLIC = {"id", "name", "photo", "rating"};
   private static final String[] OWNER = {
     "id",
@@ -114,14 +65,6 @@ class InfrastructureIT {
   };
 
   @Autowired RefreshTokenRepository sessions;
-
-  private User persist(User user) {
-    user.setId(null);
-    user.setEmail(UUID.randomUUID() + "@example.invalid");
-    user.setCin(UUID.randomUUID().toString().substring(0, 8));
-    user.setProfileComplete(true);
-    return accounts.save(user);
-  }
 
   private String session(User user) {
     var id = UUID.randomUUID().toString();
@@ -156,22 +99,6 @@ class InfrastructureIT {
     assertThat(account.getRoles()).containsExactly(Role.ROLE_PASSENGER);
     assertThat(account.getLicenseNumber()).isNull();
     assertThat(account.getSalary()).isNull();
-  }
-
-  private int changeAccess(User user, String confirmation) throws Exception {
-    postgres.copyFileToContainer(
-        MountableFile.forHostPath("../scripts/admin/admin-access.sql"), "/tmp/grant.sql");
-    return postgres
-        .execInContainer(
-            "sh",
-            "-c",
-            """
-        printf '%s\n' "$1" "$2" | psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/grant.sql
-        """,
-            "grant",
-            user.getId().toString(),
-            confirmation)
-        .getExitCode();
   }
 
   @Test

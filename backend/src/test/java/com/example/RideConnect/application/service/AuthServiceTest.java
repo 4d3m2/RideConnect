@@ -389,11 +389,11 @@ class AuthServiceTest {
       TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(aLocalUser()));
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
           .thenReturn(Optional.of(activeToken));
       when(jwtService.hashToken(RAW_REFRESH_TOKEN))
           .thenReturn(TOKEN_HASH); // matches activeToken.tokenHash
-      when(userRepository.findById(LOCAL_USER_ID)).thenReturn(Optional.of(user));
       when(jwtService.generateAccessToken(eq(user), anyString())).thenReturn(RAW_ACCESS_TOKEN);
       when(jwtService.generateRefreshToken(eq(LOCAL_USER_ID), anyString()))
           .thenReturn(RAW_REFRESH_TOKEN);
@@ -459,6 +459,7 @@ class AuthServiceTest {
       TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(aLocalUser()));
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
           .thenReturn(Optional.of(revokedToken));
       when(refreshTokenRepository.revokeAllForUser(LOCAL_USER_ID))
@@ -493,6 +494,7 @@ class AuthServiceTest {
       TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(aLocalUser()));
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
           .thenReturn(Optional.of(activeToken));
       when(jwtService.hashToken(RAW_REFRESH_TOKEN)).thenReturn("different" + "f".repeat(57));
@@ -514,6 +516,7 @@ class AuthServiceTest {
       // Arrange
       TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(aLocalUser()));
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
           .thenReturn(Optional.empty());
 
@@ -535,10 +538,10 @@ class AuthServiceTest {
       TokenClaims claims = new TokenClaims(LOCAL_USER_ID, TOKEN_ID);
 
       when(jwtService.verifyRefreshToken(RAW_REFRESH_TOKEN)).thenReturn(claims);
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(suspended));
       when(refreshTokenRepository.findByTokenIdIncludingRevoked(TOKEN_ID))
           .thenReturn(Optional.of(activeToken));
       when(jwtService.hashToken(RAW_REFRESH_TOKEN)).thenReturn(TOKEN_HASH);
-      when(userRepository.findById(LOCAL_USER_ID)).thenReturn(Optional.of(suspended));
 
       // Act + Assert
       assertThatThrownBy(() -> authService.refresh(aRefreshRequest()))
@@ -561,43 +564,18 @@ class AuthServiceTest {
   @Nested
   @DisplayName("logout()")
   class LogoutTests {
-
     @Test
-    @DisplayName("should revoke the token and return success")
-    void shouldLogoutSuccessfully() {
-      // Arrange
-      User user = aLocalUser();
-      RefreshToken token = anActiveRefreshToken(user);
-
-      when(refreshTokenRepository.findByTokenId(TOKEN_ID)).thenReturn(Optional.of(token));
-      when(refreshTokenRepository.save(token)).thenReturn(token);
-
-      // Act
-      MessageResponseDto result = authService.logout(LOCAL_USER_ID, TOKEN_ID);
-
-      // Assert
-      assertThat(result.message()).contains("Logged out");
-      assertThat(token.isRevoked()).as("Token must be revoked on logout").isTrue();
-      verify(refreshTokenRepository).save(token);
+    void logoutTargetsOnlyTheAuthenticatedFamily() {
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(aLocalUser()));
+      assertThat(authService.logout(LOCAL_USER_ID, TOKEN_ID).message()).contains("Logged out");
+      verify(refreshTokenRepository).revokeFamily(LOCAL_USER_ID, TOKEN_ID);
     }
 
     @Test
-    @DisplayName("should succeed even when token not found — idempotent")
-    void shouldSucceedWhenTokenAlreadyRevoked() {
-      // Arrange
-      when(refreshTokenRepository.findByTokenId(TOKEN_ID)).thenReturn(Optional.empty());
-      /*
-       * Token not found = already revoked or expired.
-       * Logout is idempotent — calling it twice must not error.
-       * This is a usability AND reliability requirement:
-       *   - User double-clicks logout → both calls succeed
-       *   - Token expired between request and logout → still succeeds
-       */
-
-      // Act + Assert — no exception thrown
+    void logoutIsIdempotent() {
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(aLocalUser()));
       assertThatNoException().isThrownBy(() -> authService.logout(LOCAL_USER_ID, TOKEN_ID));
-
-      verify(refreshTokenRepository, never()).save(any());
+      verify(refreshTokenRepository, never()).revokeAllForUser(any());
     }
   }
 }

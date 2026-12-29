@@ -108,7 +108,7 @@ psql -X -c 'select current_database(), session_user, inet_client_addr()'
 psql -X -f scripts/admin/admin-access.sql
 ```
 
-Enter the UUID and type exactly `GRANT` or `REVOKE`. Apply access changes while sign-ins and refreshes are quiescent until A2 verifies concurrent issuance. Grants require active, verified, complete accounts. Revocation also works on inactive accounts. Duplicate grants, missing grants on revoke, unknown accounts and invalid actions fail and roll back. Each successful change invalidates existing sessions and unused reset links. Sign in again. Revocation preserves the historical grant. A new grant requires a new explicit decision.
+Enter the UUID and type exactly `GRANT` or `REVOKE`. Keep sign-ins and refreshes quiescent on pre-V3 deployments. Once all writers use [ADR 0004](docs/engineering/adr/0004-session-lifecycle.md), the account lock orders sign-ins, refreshes and grants. Grants require active, verified, complete accounts. Revocation also works on inactive accounts. Duplicate grants, missing grants on revoke, unknown accounts and invalid actions fail and roll back. Each successful change invalidates existing sessions and unused reset links. Sign in again. Revocation preserves the historical grant. A new grant requires a new explicit decision.
 
 ### Review and deployment
 

@@ -204,7 +204,6 @@ public class AuthService {
    */
   @Transactional
   public AuthResult login(LoginRequestDto dto) {
-    log.info(LogMessages.AUTH.LOGIN_START(dto.email()));
 
     // ── Load user ──────────────────────────────────────────────
     User user =
@@ -224,7 +223,6 @@ public class AuthService {
                    * Attacker sees ~100ms for both cases — no information leak.
                    */
                   performDummyPasswordCheck();
-                  log.warn(LogMessages.AUTH.LOGIN_INVALID_CREDENTIALS(dto.email()));
                   throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_CREDENTIALS());
                 });
 
@@ -240,7 +238,6 @@ public class AuthService {
        *     (they registered via OAuth2 and are now confused)
        *   - The message helps them rather than confirming an unknown email
        */
-      log.warn(LogMessages.AUTH.LOGIN_WRONG_PROVIDER(dto.email(), user.getAuthProvider().name()));
       throw new BadRequestException(
           ErrorMessages.AUTH.OAUTH_ACCOUNT_CREDENTIAL_LOGIN_ATTEMPT(
               user.getAuthProvider().name(), user.getId()));
@@ -248,7 +245,6 @@ public class AuthService {
 
     // ── Password verification ──────────────────────────────────
     if (!passwordEncoder.matches(dto.password(), user.getPassword())) {
-      log.warn(LogMessages.AUTH.LOGIN_INVALID_CREDENTIALS(dto.email()));
       throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_CREDENTIALS());
     }
     /*
@@ -278,7 +274,7 @@ public class AuthService {
     }
 
     // ── Issue token pair ───────────────────────────────────────
-    AuthResult result = issueTokenPair(user);
+    AuthResult result = issueTokenPair(user, UUID.randomUUID());
 
     log.info(LogMessages.AUTH.LOGIN_SUCCESS(user.getId()));
     return result;
@@ -288,214 +284,66 @@ public class AuthService {
   // REFRESH
   // ═══════════════════════════════════════════════════════════════
 
-  /**
-   * Rotates a refresh token — issues a new token pair, revokes the old one.
-   *
-   * <p>This is the most security-critical method in the entire application.
-   *
-   * <p>Flow: 1. Verify JWT signature + expiry of incoming refresh token 2. Find token in DB
-   * INCLUDING revoked ones (reuse detection) 3. If revoked → NUCLEAR OPTION → all user sessions
-   * destroyed 4. Compare token hash → tamper detection 5. If hash mismatch → NUCLEAR OPTION 6. Load
-   * fresh user (roles/status might have changed) 7. Check user is still active 8. Revoke old token
-   * 9. Issue new token pair
-   *
-   * <p>ALL of steps 6-9 happen in a single @Transactional boundary. If issuing the new token pair
-   * fails, the old revocation is rolled back. User keeps their existing session — no silent logout
-   * on infrastructure errors.
-   */
   @Transactional
-  public AuthResult refresh(String rawRefreshToken) {
-    log.info(LogMessages.AUTH.REFRESH_START());
+  public AuthResult loginWithProvider(UUID id, AuthProvider provider, String subject) {
+    User user = locked(id);
+    if (!user.isActive()
+        || !provider.isOAuth2()
+        || user.getAuthProvider() != provider
+        || subject == null
+        || !subject.equals(user.getProviderId())) {
+      throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_CREDENTIALS());
+    }
+    return issueTokenPair(user, UUID.randomUUID());
+  }
 
-    // ── Step 1: Verify JWT signature and expiry ────────────────
+  private User locked(UUID userId) {
+    return userRepository
+        .lockAccount(userId)
+        .orElseThrow(() -> new UnauthorizedException(ErrorMessages.AUTH.INVALID_REFRESH_TOKEN()));
+  }
+
+  // Only expected denials commit security writes. Persistence and signing errors roll back.
+  @Transactional(noRollbackFor = UnauthorizedException.class)
+  public AuthResult refresh(String rawRefreshToken) {
     TokenClaims claims;
     try {
       claims = jwtService.verifyRefreshToken(rawRefreshToken);
     } catch (ExpiredJwtException ex) {
-      log.warn(LogMessages.AUTH.REFRESH_TOKEN_INVALID("EXPIRED"));
       throw new UnauthorizedException(ErrorMessages.AUTH.REFRESH_TOKEN_EXPIRED());
-    } catch (JwtException ex) {
-      log.warn(LogMessages.AUTH.REFRESH_TOKEN_INVALID(ex.getMessage()));
+    } catch (JwtException | IllegalArgumentException ex) {
       throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_REFRESH_TOKEN());
     }
-
-    String tokenId = claims.tokenId();
-    UUID userId = claims.userId();
-
-    // ── Step 2: DB lookup INCLUDING revoked ────────────────────
-    RefreshToken storedToken =
+    // Always lock the account first, just like the operator script. Read the token
+    // in a separate statement so READ COMMITTED sees the previous rotation.
+    User user = locked(claims.userId());
+    RefreshToken stored =
         refreshTokenRepository
-            .findByTokenIdIncludingRevoked(tokenId)
+            .findByTokenIdIncludingRevoked(claims.tokenId())
+            .filter(t -> claims.userId().equals(t.getUser().getId()))
             .orElseThrow(
-                () -> {
-                  /*
-                   * Token ID from a valid JWT signature but not in our DB.
-                   * This should not happen in normal operation.
-                   * Could mean: DB was wiped, or JWT secret was leaked
-                   * and someone forged a token with a made-up tokenId.
-                   */
-                  log.warn(LogMessages.AUTH.REFRESH_TOKEN_NOT_FOUND(tokenId));
-                  return new UnauthorizedException(ErrorMessages.AUTH.INVALID_REFRESH_TOKEN());
-                });
-
-    // ── Step 3: Reuse detection ────────────────────────────────
-    if (storedToken.isRevoked()) {
-      /*
-       * A REVOKED token was presented. This means ONE of:
-       *
-       *   A) The client has a bug replaying old tokens
-       *   B) A token was stolen and the attacker is using it
-       *      after the legitimate client already used it once
-       *
-       * We can't distinguish A from B.
-       * Treat as B — nuclear option: all sessions destroyed.
-       *
-       * The legitimate user will be logged out everywhere.
-       * They'll need to log in again.
-       * This is the correct tradeoff: brief inconvenience
-       * for the legitimate user vs full account compromise.
-       *
-       * Your NestJS: this.authRepository.revokeAllForUser(userId)
-       * Ours:        refreshTokenRepository.revokeAllForUser(userId)
-       * Same pattern, same reasoning.
-       */
-      int revokedCount = refreshTokenRepository.revokeAllForUser(userId);
-      log.warn(LogMessages.AUTH.REFRESH_TOKEN_REUSE_DETECTED(userId, tokenId));
-      log.warn(
-          LogMessages.AUTH.REFRESH_ALL_REVOKED(userId, "REUSE_DETECTED count=" + revokedCount));
+                () -> new UnauthorizedException(ErrorMessages.AUTH.INVALID_REFRESH_TOKEN()));
+    if (stored.isRevoked()
+        || !stored.getTokenHash().equals(jwtService.hashToken(rawRefreshToken))) {
+      refreshTokenRepository.revokeAllForUser(user.getId());
+      log.warn("Session replay or token mismatch. Revoked account sessions");
       throw new UnauthorizedException(ErrorMessages.AUTH.SECURITY_EVENT_DETECTED());
     }
-
-    // ── Step 4: Hash verification (tamper detection) ───────────
-    String incomingHash = jwtService.hashToken(rawRefreshToken);
-    if (!storedToken.getTokenHash().equals(incomingHash)) {
-      /*
-       * Valid JWT signature + correct tokenId + WRONG hash.
-       *
-       * How is this possible?
-       * It's theoretically extremely unlikely with our token generation.
-       * But if it happens: someone has our signing secret AND the tokenId
-       * but not the exact token bytes — they forged a structurally valid
-       * JWT but can't produce the exact same token we stored.
-       *
-       * Treat as active attack — nuclear option.
-       */
-      int revokedCount = refreshTokenRepository.revokeAllForUser(userId);
-      log.warn(LogMessages.AUTH.REFRESH_TOKEN_REUSE_DETECTED(userId, tokenId));
-      log.warn(LogMessages.AUTH.REFRESH_ALL_REVOKED(userId, "HASH_MISMATCH count=" + revokedCount));
-      throw new UnauthorizedException(ErrorMessages.AUTH.SECURITY_EVENT_DETECTED());
-    }
-
-    // ── Step 5: Server-side expiry check ───────────────────────
-    if (storedToken.isExpired()) {
-      /*
-       * JWT expiry already checked in Step 1.
-       * This checks the SERVER-SIDE expiry stored in the DB.
-       *
-       * These should almost always agree.
-       * If they don't: JWT TTL config was changed, or someone
-       * manually extended the DB record.
-       * Server-side expiry wins — it's our ground truth.
-       */
-      storedToken.revoke();
-      refreshTokenRepository.save(storedToken);
-      log.warn(LogMessages.AUTH.REFRESH_TOKEN_EXPIRED(tokenId));
+    stored.revoke();
+    refreshTokenRepository.save(stored);
+    if (stored.isExpired())
       throw new UnauthorizedException(ErrorMessages.AUTH.REFRESH_TOKEN_EXPIRED());
-    }
-
-    // ── Step 6: Load fresh user ────────────────────────────────
-    User user =
-        userRepository
-            .findById(userId)
-            .orElseThrow(
-                () -> {
-                  /*
-                   * Token is valid but user no longer exists.
-                   * Account was hard-deleted while sessions were active.
-                   * Revoke the token, reject the request.
-                   */
-                  log.warn(LogMessages.AUTH.REFRESH_TOKEN_NOT_FOUND(tokenId));
-                  storedToken.revoke();
-                  refreshTokenRepository.save(storedToken);
-                  return new UnauthorizedException(ErrorMessages.AUTH.USER_ACCOUNT_NOT_FOUND());
-                });
-
-    // ── Step 7: User still active? ─────────────────────────────
-    if (!user.isActive()) {
-      /*
-       * User was suspended or deleted AFTER the token was issued.
-       * The JWT is technically valid, but we check user state on
-       * every refresh — not just on login.
-       * This is how we enforce "suspend user → immediate logout on next refresh".
-       */
-      log.warn(LogMessages.AUTH.LOGIN_ACCOUNT_NOT_ACTIVE(user.getId()));
-      storedToken.revoke();
-      refreshTokenRepository.save(storedToken);
-      throw new UnauthorizedException(ErrorMessages.AUTH.ACCOUNT_NOT_ACTIVE());
-    }
-
-    // ── Step 8: Revoke old token ───────────────────────────────
-    storedToken.revoke();
-    refreshTokenRepository.save(storedToken);
-    /*
-     * Revoke BEFORE issuing new token.
-     * If issuing fails after this point, @Transactional rolls back.
-     * The old token is NOT revoked in the DB.
-     * The user retains their existing session — safe failure.
-     */
-
-    // ── Step 9: Issue new token pair ───────────────────────────
-    AuthResult result = issueTokenPair(user);
-
-    log.info(LogMessages.AUTH.REFRESH_SUCCESS(user.getId()));
-    return result;
+    if (!user.isActive()) throw new UnauthorizedException(ErrorMessages.AUTH.ACCOUNT_NOT_ACTIVE());
+    return issueTokenPair(user, stored.getFamilyId());
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // LOGOUT
-  // ═══════════════════════════════════════════════════════════════
-
-  /**
-   * Revokes a single refresh token — ends one session.
-   *
-   * <p>The tokenId comes from the ACCESS token's claims. The JwtAuthFilter will extract it and make
-   * it available as a parameter (passed from the controller via @AuthenticationPrincipal or
-   * SecurityContextHolder — we'll wire this in the controller step).
-   *
-   * <p>WHY revoke by tokenId and not by raw refresh token? The client sends their access token in
-   * the Authorization header. We extract tokenId from it — no need for the client to also send
-   * their refresh token in the logout request. Simpler client contract, same security outcome.
-   *
-   * @param userId from the authenticated access token
-   * @param tokenId from the authenticated access token claims
-   */
   @Transactional
   public MessageResponseDto logout(UUID userId, String tokenId) {
-    log.info(LogMessages.AUTH.LOGOUT_START(userId));
-
-    refreshTokenRepository
-        .findByTokenId(tokenId)
-        .ifPresent(
-            token -> {
-              token.revoke();
-              refreshTokenRepository.save(token);
-            });
-    /*
-     * WHY ifPresent and not orElseThrow?
-     *
-     * Logout is idempotent — calling it twice should succeed both times.
-     * If the token is already revoked (or doesn't exist), the user
-     * is already logged out. That's the goal. No error needed.
-     *
-     * "If token not found → already logged out → return success"
-     * is better UX than "If token not found → 404 error".
-     */
-
-    log.info(LogMessages.AUTH.LOGOUT_SUCCESS(userId));
+    locked(userId);
+    refreshTokenRepository.revokeFamily(userId, tokenId);
     return MessageResponseDto.of(ErrorMessages.AUTH.LOGOUT_SUCCESS());
   }
 
-  // Change password for LOCAL user
   @Transactional
   public MessageResponseDto changePassword(
       UUID userId, String tokenId, ChangePasswordRequestDto dto) {
@@ -503,16 +351,10 @@ public class AuthService {
     log.info(LogMessages.AUTH.CHANGE_PASSWORD_START(userId));
 
     // ── Load user ──────────────────────────────────────────────
-    User user =
-        userRepository
-            .findById(userId)
-            .orElseThrow(
-                () -> {
-                  log.warn(LogMessages.AUTH.CHANGE_PASSWORD_USER_NOT_FOUND(userId));
-                  return new UnauthorizedException(ErrorMessages.AUTH.USER_ACCOUNT_NOT_FOUND());
-                });
-
-    // ── LOCAL only guard ───────────────────────────────────────
+    User user = locked(userId);
+    if (!user.isActive() || userRepository.findSessionUser(userId, tokenId).isEmpty()) {
+      throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_ACCESS_TOKEN());
+    }
     try {
       user.guardIsLocalAccount();
     } catch (IllegalStateException ex) {
@@ -561,7 +403,6 @@ public class AuthService {
    */
   @Transactional
   public MessageResponseDto requestPasswordReset(String email) {
-    log.info(LogMessages.AUTH.RESET_REQUEST_START(email));
 
     /*
      * We find the user silently — if not found, we do nothing
@@ -574,7 +415,7 @@ public class AuthService {
             user -> {
 
               // ── Guard: LOCAL only ──────────────────────────────────
-              if (!user.getAuthProvider().isLocal()) {
+              if (!user.isActive() || !user.getAuthProvider().isLocal()) {
                 /*
                  * OAuth2 user requested password reset.
                  * We silently do nothing — no email, no error.
@@ -583,8 +424,6 @@ public class AuthService {
                  * an OAuth2 user confusedly tries "forgot password".
                  * Logging at WARN would generate noise.
                  */
-                log.debug(
-                    LogMessages.AUTH.RESET_SKIPPED_NOT_LOCAL(email, user.getAuthProvider().name()));
                 return;
               }
 
@@ -637,8 +476,6 @@ public class AuthService {
                * so even if the email task is delayed, the token
                * is already valid in the DB.
                */
-
-              log.info(LogMessages.AUTH.RESET_REQUEST_QUEUED(email));
             });
 
     /*
@@ -688,15 +525,15 @@ public class AuthService {
    * → Could mean the reset email was intercepted → Nuclear option: revoke all sessions → User must
    * log in again (or request a new reset)
    */
-  @Transactional
+  @Transactional(noRollbackFor = BadRequestException.class)
   public MessageResponseDto resetPassword(ResetPasswordRequestDto dto) {
-    log.info(
-        LogMessages.AUTH.RESET_START(
-            "hash=" + jwtService.hashToken(dto.token()).substring(0, 8) + "..."));
-
     String tokenHash = jwtService.hashToken(dto.token());
-
-    // ── Step 1: Find token INCLUDING used ones ─────────────────
+    User user =
+        userRepository
+            .lockResetOwner(tokenHash)
+            .filter(u -> u.isActive() && u.getAuthProvider().isLocal())
+            .orElseThrow(
+                () -> new BadRequestException(ErrorMessages.AUTH.PASSWORD_RESET_LINK_INVALID()));
     PasswordResetToken resetToken =
         passwordResetTokenRepository
             .findByHashIncludingUsed(tokenHash)
@@ -730,18 +567,6 @@ public class AuthService {
     }
 
     // ── Step 4: Load the REAL managed user entity ─────────────
-    User user =
-        userRepository
-            .findById(resetToken.getUser().getId())
-            .orElseThrow(
-                () -> {
-                  log.warn(LogMessages.AUTH.RESET_TOKEN_INVALID());
-                  return new BadRequestException(ErrorMessages.AUTH.PASSWORD_RESET_LINK_INVALID());
-                });
-
-    // ── Step 5: Atomic update ──────────────────────────────────
-
-    // 5a: Update password on the MANAGED entity
     user.setPassword(passwordEncoder.encode(dto.newPassword()));
     userRepository.save(user);
 
@@ -778,7 +603,7 @@ public class AuthService {
    * <p>The raw refresh token is returned to the client exactly once. After this method returns, we
    * only have the hash. If the raw token is lost (e.g., response dropped), the user must re-login.
    */
-  private AuthResult issueTokenPair(User user) {
+  private AuthResult issueTokenPair(User user, UUID familyId) {
     // ── Generate the tokenId that links both tokens ────────────
     String tokenId = UUID.randomUUID().toString();
 
@@ -796,13 +621,12 @@ public class AuthService {
             .user(user)
             .tokenHash(tokenHash)
             .tokenId(tokenId)
+            .familyId(familyId)
             .expiresAt(expiresAt)
             .revoked(false)
             .build();
 
     refreshTokenRepository.save(refreshTokenEntity);
-
-    log.debug(LogMessages.AUTH.TOKEN_PAIR_ISSUED(user.getId(), tokenId));
 
     return new AuthResult(user, accessToken, refreshToken);
   }

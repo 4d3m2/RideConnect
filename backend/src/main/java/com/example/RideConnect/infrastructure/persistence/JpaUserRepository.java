@@ -87,7 +87,17 @@ public class JpaUserRepository implements UserRepository {
 
   @Override
   public Optional<User> findByEmailForAuth(String email) {
-    return springDataRepo.findByEmail(email);
+    return springDataRepo.findLockedByEmail(email);
+  }
+
+  @Override
+  public Optional<User> lockAccount(UUID id) {
+    return springDataRepo.findLockedById(id);
+  }
+
+  @Override
+  public Optional<User> lockResetOwner(String hash) {
+    return springDataRepo.lockResetOwner(hash);
   }
 
   @Override

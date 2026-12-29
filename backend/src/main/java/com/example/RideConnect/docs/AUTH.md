@@ -111,7 +111,7 @@ This provides defense in depth: holder-of-token proof plus server-side state and
 
 ### Logout
 
-`AuthController.logout` uses `AuthenticatedUser` claims extracted from the access token to revoke the current session's refresh token by `tokenId`.
+`AuthController.logout` uses `AuthenticatedUser` claims extracted from the access token to revoke the device family identified by `tokenId`.
 
 ### Change Password
 
@@ -167,7 +167,7 @@ This design protects against reused reset tokens and forces session invalidation
 - Minimal payload: only `userId` and `tokenId`
 - Stored in DB as SHA-256 hash in `RefreshToken.tokenHash`
 - Rotated on each refresh request
-- Logout revokes the current session. Commit behavior for failed refresh and reuse is under review in A2.
+- Logout revokes the current session. Replay and hash mismatch commit account-wide revocation even on HTTP 401. Concurrent refresh has one winner and replay invalidates that winner too.
 
 ### Token Hashing
 

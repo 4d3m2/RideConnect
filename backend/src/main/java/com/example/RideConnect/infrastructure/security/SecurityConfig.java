@@ -42,7 +42,7 @@ public class SecurityConfig {
 
   // OAuth2
   private final OAuth2UserService oAuth2UserService;
-  private final OAuth2SuccessHandler oAuth2SuccessHandler;
+
   private final OAuth2FailureHandler oAuth2FailureHandler;
 
   // ═══════════════════════════════════════════════════════════════
@@ -50,7 +50,8 @@ public class SecurityConfig {
   // ═══════════════════════════════════════════════════════════════
 
   @Bean
-  public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment)
+  public SecurityFilterChain securityFilterChain(
+      HttpSecurity http, Environment environment, OAuth2SuccessHandler oAuth2SuccessHandler)
       throws Exception {
     http.csrf(AbstractHttpConfigurer::disable)
         .cors(cors -> {})

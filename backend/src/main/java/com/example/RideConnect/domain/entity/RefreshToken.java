@@ -77,6 +77,10 @@ public class RefreshToken {
   @Column(nullable = false, unique = true, length = 36)
   private String tokenId;
 
+  @Builder.Default
+  @Column(nullable = false, updatable = false)
+  private UUID familyId = UUID.randomUUID();
+
   @Column(nullable = false)
   @Builder.Default
   private boolean revoked = false;
@@ -117,6 +121,6 @@ public class RefreshToken {
   }
 
   public boolean isExpired() {
-    return LocalDateTime.now().isAfter(this.expiresAt);
+    return !LocalDateTime.now().isBefore(this.expiresAt);
   }
 }
