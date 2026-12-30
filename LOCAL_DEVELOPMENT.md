@@ -177,4 +177,4 @@ From the root with Docker, JDK 21 and Node 22 available, run `bash scripts/ci/br
 
 Leave 127.0.0.1 port 3310 free. The test uses synthetic credentials, a random API port, fresh PostgreSQL and Redis containers and a production Next.js build. It never starts the mail worker. A separate Maven invocation selects BrowserJourney to keep the normal backend suite independent of Node. The browser checks sign-in errors, keyboard access, response headers, denied writes, two-tab session restoration and logout. CI runs this after the backend coverage upload. Do not point browser tests at deployed services.
 
-For review screenshots, set `BROWSER_CAPTURE` to an absolute temporary directory outside Git. Inspect the synthetic login and dashboard images before attaching them to an approved PR.
+For review screenshots, set `BROWSER_CAPTURE` to an absolute temporary directory outside Git. Successful browser checks on PRs save the synthetic login and dashboard images in the `browser-review` Actions artifact for seven days. Keep the browser fixture synthetic and exclude logs and session data.
