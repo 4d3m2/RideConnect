@@ -25,15 +25,15 @@ This directory contains the complete authentication system for the RideConnect f
 ### Session Management
 - **httpOnly Cookies**: Session tokens stored in httpOnly cookies (not accessible to JavaScript)
 - **Automatic Refresh**: API client automatically refreshes expired sessions
-- **CSRF Protection**: OAuth uses state parameter for CSRF protection
+- The shared HTTP client sends X-RideConnect on writes. The backend checks the frontend origin. Google sign-in uses OAuth state. See [browser rules](../../../../backend/src/main/java/com/example/RideConnect/docs/AUTH.md#browser-writes-and-proxies).
 - **Secure Transport**: All requests use credentials mode for cookie inclusion
 
 ### Authentication Flow
 1. User logs in with email/password or OAuth
 2. Backend returns httpOnly session cookie
 3. Subsequent requests automatically include cookie
-4. On token expiration (401), client automatically refreshes
-5. If refresh fails, user is logged out and redirected to login
+4. A protected request receiving 401 waits on one refresh promise. Web Locks coordinate tabs where supported. Recheck the owner endpoint after acquiring the lock and rotate only on 401. Retry the original request once. Public forms handle their own failures.
+5. A rejected refresh clears the account. The dashboard guard returns signed-out visitors to login. Other failures allow a retry.
 
 ### Password Requirements
 - Minimum 8 characters
@@ -181,3 +181,9 @@ The auth system can be tested with:
 - Ensure `withCredentials: true` in API client (already configured)
 - Check browser cookie settings (allow httpOnly cookies)
 - Verify backend sends cookies with `Set-Cookie` header
+
+## Browser boundary
+
+Google appears only when NEXT_PUBLIC_GOOGLE_ENABLED is true. Callback details are ignored. The owner session supplies the profile. An incomplete owner may submit missing fields on the dashboard. Render names as text and accept avatars only from the HTTPS Google photo origin. Other URLs fall back to initials. Verification and recovery use URL fragments and send JSON bodies. Keep browser analytics off authentication pages.
+
+The Next.js proxy generates a fresh script nonce and a policy per request. Dynamic rendering supplies the nonce to Next scripts. Production JavaScript disallows eval and unapproved inline scripts. Styles retain inline support for UI primitives. Only the frontend and configured API are allowed to connect in production. Configure NEXT_PUBLIC_API_URL at build time and use the same site for both services. Rebuild if the API origin changes. See the [browser test](../../../../LOCAL_DEVELOPMENT.md#browser-journey).

@@ -33,3 +33,7 @@ Registration requires name, lastname, birthDate, sex, cin, email, phone and pass
 Owner edits apply non-null values for name, lastname, birthDate, sex, address, phone and photo. Admin corrections accept only a nonblank licenseNumber up to 50 characters. Unknown account fields are rejected. Role selection, pay data and activation flags are outside these contracts.
 
 **Breaking change.** Remove roles, salary and licenseNumber from registration clients. POST /users is denied for everyone. The role-filtered user list was retired. Use the appropriate read route above. Never derive authorization from a profile or decode browser cookies to determine permissions. Deploy server and UI together. The trip publication integration is pending.
+
+## Administrator directory v1
+
+GET `/api/v1/users` accepts each parameter at most once. Omit them for page 0, size 20, order newest. Use a nonnegative 32-bit page and size 1 through 100. Only `newest` and `oldest` are accepted orders. Both use creation time and UUID as a deterministic tie-breaker. This includes suspended, pending and deleted accounts for support. Out-of-range pages return 200 with empty content. Unexpected, duplicate or invalid options now return 400 with code `INVALID_DIRECTORY_QUERY`. Remove extra parameters from older clients. The page and count share a read-only snapshot. Deep offsets and full counts can be expensive. No request value becomes a SQL identifier or shell argument.

@@ -28,12 +28,12 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 | Endpoint | Purpose | Auth required | Notes |
 |---|---|---|---|
 | `/register` | Register a new local user | No | Creates PENDING user and sends verification email |
-| `/verify-email?token=...` | Verify email & activate account | No | Activates user after token validation |
+| `/verify-email` | Verify email & activate account | No | Accepts JSON `{"token":"…"}` |
 | `/login` | Authenticate with email/password | No | Issues access + refresh tokens via secure httpOnly cookies, returns user info only |
 | `/refresh` | Rotate refresh token | No | Issues new token pair via secure httpOnly cookies and revokes old refresh token |
 | `/logout` | Log out current session | Yes | Uses access token claims to revoke refresh token and clears cookies |
 | `/change-password` | Change password for authenticated local user | Yes | Requires current password and clears cookies on success |
-| `/request-reset?email=...` | Request password reset email | No | Sends reset email if user exists (silent on OAuth2) |
+| `/request-reset` | Request password reset email | No | Sends reset email if user exists (silent on OAuth2) |
 | `/reset-password` | Reset password using token | No | Uses reset token plus new password and clears token cookies |
 
 ## Local Authentication Flow
@@ -111,7 +111,7 @@ This provides defense in depth: holder-of-token proof plus server-side state and
 
 ### Logout
 
-`AuthController.logout` uses `AuthenticatedUser` claims extracted from the access token to revoke the current session's refresh token by `tokenId`.
+`AuthController.logout` uses `AuthenticatedUser` claims extracted from the access token to revoke the device family identified by `tokenId`.
 
 ### Change Password
 
@@ -128,7 +128,7 @@ This follows the best practice of requiring the current password for sensitive a
 
 ### Request Reset
 
-`/request-reset` accepts an email as query parameter. `AuthService.requestPasswordReset`:
+`/request-reset` accepts JSON `{"email":"user@example.invalid"}`. `AuthService.requestPasswordReset`:
 
 - Looks up the user by email
 - If the user is OAuth2-backed, silently skips sending a reset email
@@ -167,7 +167,7 @@ This design protects against reused reset tokens and forces session invalidation
 - Minimal payload: only `userId` and `tokenId`
 - Stored in DB as SHA-256 hash in `RefreshToken.tokenHash`
 - Rotated on each refresh request
-- Logout revokes the current session. Commit behavior for failed refresh and reuse is under review in A2.
+- Logout revokes the current session. Replay and hash mismatch commit account-wide revocation even on HTTP 401. Concurrent refresh has one winner and replay invalidates that winner too.
 
 ### Token Hashing
 
@@ -217,7 +217,6 @@ The app supports social login through Spring Security OAuth2.
 `OAuth2UserService` resolves providers by the registration ID:
 
 - `google` → `AuthProvider.GOOGLE`
-- `github` → `AuthProvider.GITHUB`
 
 Provider-specific attribute normalization is handled by `OAuth2UserInfo`.
 
@@ -225,7 +224,7 @@ Provider-specific attribute normalization is handled by `OAuth2UserInfo`.
 
 On OAuth2 callback:
 
-1. Spring exchanges the authorization code and loads provider user info
+1. Spring exchanges the authorization code and loads Google user info. Require a nonblank subject and email with email_verified set to true
 2. `OAuth2UserService.loadUser()` normalizes the attributes
 3. It attempts to find an existing user by `(authProvider, providerId)` first
 4. If found, it updates profile data such as photo
@@ -248,12 +247,7 @@ On OAuth2 callback:
 
 ### Failure Handling
 
-`OAuth2FailureHandler` redirects to the same frontend callback URI with:
-
-- `error`
-- `detail`
-
-Common failure cases include email conflicts, provider errors, and validation failures.
+`OAuth2FailureHandler` returns only an allowlisted error code to the frontend callback. The client ignores arbitrary detail text.
 
 ## Domain Model Notes
 
@@ -353,7 +347,7 @@ Google OAuth2 settings are loaded from environment variables:
 
 ## Email Sending
 
-The Redis queue feeds the mail worker. Use synthetic settings and a disabled worker for tests. Delivery guarantees and recovery are pending Phase 3 A3.
+See [mail delivery](EMAIL.md) for outbox claims, retries, expiration and recovery.
 
 ## Security Principles and Design Choices
 
@@ -384,3 +378,17 @@ The Redis queue feeds the mail worker. Use synthetic settings and a disabled wor
 - `OAuth2UserService`, `OAuth2SuccessHandler`, `OAuth2FailureHandler` for social login behavior
 - `UserDetailsServiceImpl` and `AuthenticatedUser` for Spring Security integration
 - `RefreshToken` and `PasswordResetToken` for session and reset lifecycle management
+
+## Browser writes and proxies
+
+Every unsafe request, including public authentication forms, requires the exact `Origin` configured by `FRONTEND_URL` and `X-RideConnect: 1`. A missing or duplicate value or an unapproved origin returns 403 before controller work. This header is public. Protection depends on the browser enforcing preflight and credentialed CORS for one origin. Use the shared HTTP client. CLI callers must set both headers. Google callback GET uses OAuth state. Use same-site frontend and API hosts for Strict cookies.
+
+Production defaults to Secure host-only HttpOnly cookies, access on `/` for 900 seconds and refresh on `/api/v1/auth/refresh` for 604800 seconds. The local launcher disables Secure for loopback HTTP. Clearing uses matching paths and zero Max-Age. Rejected refresh also clears both cookies.
+
+Forwarded scheme and host are ignored. Only set `APP_TRUSTED_PROXY` to an exact directly connected ingress IP if that ingress replaces X-Forwarded-For with one literal IP. Chains, duplicates and malformed values fall back to the peer. Block direct traffic to the backend in this topology.
+
+## Authentication throttling
+
+Each endpoint counts requests per [client IP](#browser-writes-and-proxies) in a fixed Redis window from the first attempt, including malformed forms that pass the browser filter. Password login allows 5 per 300 seconds, registration 12 per hour, reset requests 10 per hour, verification and reset submissions each 10 per 300 seconds. Reset requests also allow 3 per trimmed lowercase email per hour. The address now travels in a JSON body. Digesting identifiers keeps literal addresses out of keys and logs. These digests are still guessable, so restrict Redis access.
+
+An excess returns 429 and Retry-After in seconds. Counter failures return 503 with a five-second retry suggestion before authentication changes. Redis command timeout is two seconds. Restore the service and its scripting permissions, then retry. Lost keys restart budgets. Existing session refresh and logout use PostgreSQL independently. Shared networks can share a budget and distributed clients can evade per-IP limits. Review ingress controls before release.

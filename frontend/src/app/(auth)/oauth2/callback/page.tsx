@@ -10,7 +10,7 @@ import { OAuthCallbackHandler } from '@/components/auth/OAuthCallbackHandler';
  *
  * Spring Security redirects here after OAuth2 completes:
  *   Success: /oauth2/callback?oauth2=success
- *   Failure: /oauth2/callback?error=email_conflict&detail=LOCAL
+ *   Failure: /oauth2/callback?error=email_conflict
  *
  * Must match app.oauth2.redirect-uri in application.yml:
  *   app.oauth2.redirect-uri: http://localhost:3000/oauth2/callback

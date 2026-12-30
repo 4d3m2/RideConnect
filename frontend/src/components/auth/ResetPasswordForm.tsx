@@ -88,8 +88,8 @@ export function PasswordResetForm({
         'Your password has been reset successfully, please login!',
       );
       onSuccess?.();
-    } catch (err) {
-      console.error('[ResetForm] Password reset error:', err);
+    } catch {
+      // The form displays the authentication error.
     } finally {
       setIsSubmitting(false);
     }

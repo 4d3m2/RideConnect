@@ -17,6 +17,7 @@ import { OAuthCallbackHandler } from '@/components/auth/OAuthCallbackHandler';
 import { authApi } from '@/lib/api/auth';
 import { AuthProvider } from './context';
 import { useAuth } from './hooks';
+import { safeAvatar } from './avatar';
 
 const router = { replace: vi.fn(), push: vi.fn() };
 let params = new URLSearchParams();
@@ -34,6 +35,9 @@ vi.mock('@/lib/api/auth', () => ({
       profileComplete: true,
     }),
     register: vi.fn(),
+    completeProfile: vi.fn(),
+    logout: vi.fn(),
+    verifyEmail: vi.fn(),
     requestPasswordReset: vi.fn(),
     resetPassword: vi.fn(),
   },
@@ -52,6 +56,7 @@ it('hides the provider section when Google is disabled locally', () => {
 });
 
 it('offers only the configured Google provider', () => {
+  vi.stubEnv('NEXT_PUBLIC_GOOGLE_ENABLED', 'true');
   vi.stubEnv('NEXT_PUBLIC_GOOGLE_ENABLED', 'true');
   render(<OAuthButtons />);
   expect(screen.getByRole('button', { name: 'Google' })).toBeTruthy();
@@ -77,7 +82,7 @@ it.each([
   ],
   ['error=invalid_scope', 'The requested permissions are invalid.'],
   ['error=unknown&detail=%20', 'Authentication failed. Please try again.'],
-  ['error=other&detail=Try+later', 'Try later'],
+  ['error=other&detail=Try+later', 'Authentication failed. Please try again.'],
 ])('shows an error for "%s" without navigating', (query, message) => {
   params = new URLSearchParams(query);
   render(<OAuthCallbackHandler />);
@@ -117,7 +122,7 @@ it('returns the API messages for both password reset steps', async () => {
 
 it('rejects a missing token before rendering the password form', () => {
   params = new URLSearchParams('token=');
-  render(<ResetPasswordPage />);
+  render(<ResetPasswordPage />, { wrapper: AuthProvider });
   expect(screen.getByText('Invalid reset token')).toBeTruthy();
   expect(authApi.resetPassword).not.toHaveBeenCalled();
 });
@@ -176,4 +181,86 @@ it('requests a license only at publication and lets the user cancel or retry', a
   expect(publish).toHaveBeenCalledWith('TEST-01');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('shows no provider by default', () => {
+  vi.stubEnv('NEXT_PUBLIC_GOOGLE_ENABLED', undefined);
+  const { container } = render(<OAuthButtons />);
+  expect(container.childElementCount).toBe(0);
+});
+
+it('allows only approved HTTPS photo origins without credentials', () => {
+  for (const value of [
+    'javascript:alert(1)',
+    'data:image/svg+xml,invalid',
+    'https://lh3.googleusercontent.com.invalid/avatar',
+    '//lh3.googleusercontent.com/avatar',
+    'https://user@lh3.googleusercontent.com/avatar',
+  ]) {
+    expect(safeAvatar(value)).toBeUndefined();
+  }
+  expect(safeAvatar('https://lh3.googleusercontent.com/avatar')).toBe(
+    'https://lh3.googleusercontent.com/avatar',
+  );
+});
+
+it('completes only the current profile and recovers from a rejected submission', async () => {
+  const account = await authApi.getMe();
+  vi.mocked(authApi.getMe).mockResolvedValueOnce({
+    ...account,
+    id: 'owner',
+    profileComplete: false,
+  });
+  vi.mocked(authApi.completeProfile)
+    .mockRejectedValueOnce(new Error('invalid'))
+    .mockResolvedValueOnce({ ...account, id: 'owner', profileComplete: true });
+  render(<DashboardPage />, { wrapper: AuthProvider });
+  const submit = await screen.findByRole('button', { name: 'Save profile' });
+  fireEvent.change(screen.getByLabelText('CIN (8 digits)'), {
+    target: { value: '12345678' },
+  });
+  fireEvent.change(screen.getByLabelText('Phone number'), {
+    target: { value: '12345678' },
+  });
+  fireEvent.change(screen.getByLabelText('Birth date'), {
+    target: { value: '1999-01-01' },
+  });
+  fireEvent.click(submit);
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(authApi.completeProfile).toHaveBeenCalledWith('owner', {
+    cin: '12345678',
+    phone: '12345678',
+    birthDate: '1999-01-01',
+    sex: 'NOT_SPECIFIED',
+  });
+  fireEvent.click(submit);
+  await waitFor(() =>
+    expect(screen.queryByRole('form', { name: 'Complete profile' })).toBeNull(),
+  );
+});
+
+it('reads recovery links from the fragment', () => {
+  window.history.replaceState(null, '', '/reset-password#token=synthetic');
+  try {
+    render(<ResetPasswordPage />, { wrapper: AuthProvider });
+    expect(screen.queryByText('Invalid reset token')).toBeNull();
+    expect(screen.getByText('Reset your Password')).toBeTruthy();
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+});
+
+it('keeps the current session visible until the server confirms logout', async () => {
+  vi.mocked(authApi.logout)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(undefined);
+  render(<DashboardPage />, { wrapper: AuthProvider });
+  const button = await screen.findByRole('button', { name: 'Logout' });
+  fireEvent.click(button);
+  expect(
+    await screen.findByText('Sign out failed. Please try again.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/login'));
 });

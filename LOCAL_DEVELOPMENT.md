@@ -68,7 +68,7 @@ After the [two installs](#install-and-verify-the-hooks), start Docker with Compo
 npm run dev
 ```
 
-The [launcher](scripts/dev.mjs) creates a private, ignored `.env` from [the template](.env.example) on first use, generates two independent JWT signing keys and preserves the file on subsequent starts. It waits for healthy PostgreSQL, Redis and Mailpit services in [Compose](compose.yaml), then starts Maven and Next.js on the host for live reload. Use `npm run dev:backend` for the services and API alone. Compose by itself starts only the three dependencies.
+The [launcher](scripts/dev.mjs) creates a private, ignored `.env` from [the template](.env.example) on first use, generates two JWT keys and a separate mail key and preserves the file on subsequent starts. It waits for healthy PostgreSQL, Redis and Mailpit services in [Compose](compose.yaml), then starts Maven and Next.js on the host for live reload. Use `npm run dev:backend` for the services and API alone. Compose by itself starts only the three dependencies.
 
 Open [registration](http://localhost:3000/register) after the API reports `Started BackendApplication`. Use `localhost` consistently for browser URLs and callbacks. Verify service health in another terminal.
 
@@ -84,10 +84,10 @@ Expect three healthy services and HTTP 401 when signed out. Ctrl+C stops the app
 Edit only the private root `.env` for local providers. Use one `KEY=value` per line and single quotes around values containing spaces, `#` or `$`. Restart the launcher after edits. Keep credentials and verification links out of reports, logs shared with others and source control.
 
 - **Default local mail.** With `MAIL_MODE=mailpit`, register a synthetic user, open [Mailpit](http://127.0.0.1:18025), follow the verification link and sign in. Messages stay local.
-- **Real delivery.** Choose `MAIL_MODE=smtp` and set `MAIL_HOST`, `MAIL_PORT` (typically 587), `MAIL_USERNAME` (also the sender address), `MAIL_PASSWORD` and `MAIL_FROM_NAME`. Use credentials accepted by your authenticated STARTTLS provider. Startup checks connectivity and authentication. Only a registration or reset confirms inbox delivery. The two modes use separate Redis queues, so switching to SMTP cannot deliver queued Mailpit messages. Pending SMTP work can resume on the next SMTP start.
+- **Real delivery.** Choose `MAIL_MODE=smtp` and set `MAIL_HOST`, `MAIL_PORT` (typically 587), `MAIL_USERNAME` (also the sender address), `MAIL_PASSWORD` and `MAIL_FROM_NAME`. Use credentials accepted by your authenticated STARTTLS provider. Startup checks connectivity and authentication. Only a registration or reset confirms inbox delivery. The two modes use separate PostgreSQL outbox channels, so switching to SMTP cannot deliver queued Mailpit messages. Pending SMTP work can resume on the next SMTP start.
 - **Google.** Set both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for a web application. Register `http://localhost:8080/login/oauth2/code/google` as the authorized redirect URI. Spring redirects successful logins to `http://localhost:3000/oauth2/callback`. Use an account distinct from a password registration. The app rejects automatic linking. Leave both settings empty to hide the button and disable the provider locally. A partial pair fails startup.
 
-For an older local file, keep a private backup and compare it to the new template. Add `MAIL_MODE` and `MAILPIT_SMTP_PORT`, remove placeholder Google credentials and retain the existing database credentials. Let the launcher generate a fresh file if you need new signing keys. Rotating keys invalidates existing sessions.
+For an older local file, add an independent random `MAIL_TOKEN_SECRET` (at least 32 bytes) and see [mail recovery](docs/engineering/adr/0005-mail-delivery.md). Then keep a private backup and compare it to the new template. Add `MAIL_MODE` and `MAILPIT_SMTP_PORT`, remove placeholder Google credentials and retain the existing database credentials. Let the launcher generate a fresh file if you need new signing keys. Rotating keys invalidates existing sessions.
 
 ### How Spring gets its settings
 
@@ -95,7 +95,7 @@ For an older local file, keep a private backup and compare it to the new templat
 
 Bare `./mvnw spring-boot:run` does not load the root `.env`. A missing `MAIL_HOST` can surface as a `MailSenderAutoConfiguration` error. Check the deepest cause. Use the root launcher locally. The old classpath `secrets.properties` is excluded from builds.
 
-For deployment supply separate runtime variables or an external Spring configuration. Provide `SPRING_DATASOURCE_URL`, database username and password, `REDIS_HOST`, port and password, both JWT keys, SMTP and Google settings, `FRONTEND_URL` and `REDIRECT_URI` as referenced in the YAML. The launcher, local profile, generated file and example credentials are for development only. Keep tests isolated from all private settings and real delivery.
+For deployment supply separate runtime variables or an external Spring configuration. Provide `SPRING_DATASOURCE_URL`, database username and password, `REDIS_HOST`, port and password, both JWT keys, MAIL_TOKEN_SECRET, SMTP and Google settings, `FRONTEND_URL` and `REDIRECT_URI` as referenced in the YAML. The launcher, local profile, generated file and example credentials are for development only. Keep tests isolated from all private settings and real delivery.
 
 ## Administrator access
 
@@ -108,7 +108,7 @@ psql -X -c 'select current_database(), session_user, inet_client_addr()'
 psql -X -f scripts/admin/admin-access.sql
 ```
 
-Enter the UUID and type exactly `GRANT` or `REVOKE`. Apply access changes while sign-ins and refreshes are quiescent until A2 verifies concurrent issuance. Grants require active, verified, complete accounts. Revocation also works on inactive accounts. Duplicate grants, missing grants on revoke, unknown accounts and invalid actions fail and roll back. Each successful change invalidates existing sessions and unused reset links. Sign in again. Revocation preserves the historical grant. A new grant requires a new explicit decision.
+Enter the UUID and type exactly `GRANT` or `REVOKE`. Keep sign-ins and refreshes quiescent on pre-V3 deployments. Once all writers use [ADR 0004](docs/engineering/adr/0004-session-lifecycle.md), the account lock orders sign-ins, refreshes and grants. Grants require active, verified, complete accounts. Revocation also works on inactive accounts. Duplicate grants, missing grants on revoke, unknown accounts and invalid actions fail and roll back. Each successful change invalidates existing sessions and unused reset links. Sign in again. Revocation preserves the historical grant. A new grant requires a new explicit decision.
 
 ### Review and deployment
 
@@ -124,7 +124,7 @@ For a deployment, run migrations separately using the schema owner, then disable
 
 ```sql
 GRANT USAGE ON SCHEMA public TO rideconnect_web;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_roles, refresh_tokens, password_reset_tokens TO rideconnect_web;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_roles, refresh_tokens, password_reset_tokens, mail_outbox TO rideconnect_web;
 REVOKE ALL ON admin_grants FROM rideconnect_web;
 GRANT SELECT ON admin_grants TO rideconnect_web;
 ```
@@ -170,3 +170,11 @@ Open [registration](http://localhost:3000/register). Use dummy details and open 
 | `frontend` | `npm run build` then `npm start` | Build and serve the production UI |
 
 See the [current handoff](docs/engineering/HANDOFF.md) for the next task and the [audit](docs/engineering/phase-0.md) for baseline results.
+
+## Browser journey
+
+From the root with Docker, JDK 21 and Node 22 available, run `bash scripts/ci/browser.sh`. The script copies frontend sources and build inputs to a temporary directory, installs locked dependencies, and downloads Playwright Chromium unless you set PLAYWRIGHT_EXECUTABLE_PATH to an installed Chromium-compatible browser. For example, `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/brave bash scripts/ci/browser.sh`.
+
+Leave 127.0.0.1 port 3310 free. The test uses synthetic credentials, a random API port, fresh PostgreSQL and Redis containers and a production Next.js build. It never starts the mail worker. A separate Maven invocation selects BrowserJourney to keep the normal backend suite independent of Node. The browser checks sign-in errors, keyboard access, response headers, denied writes, two-tab session restoration and logout. CI runs this after the backend coverage upload. Do not point browser tests at deployed services.
+
+For review screenshots, set `BROWSER_CAPTURE` to an absolute temporary directory outside Git. Successful browser checks on PRs save the synthetic login and dashboard images in the `browser-review` Actions artifact for seven days. Keep the browser fixture synthetic and exclude logs and session data.

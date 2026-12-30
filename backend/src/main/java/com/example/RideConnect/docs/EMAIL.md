@@ -1,52 +1,7 @@
-# Email Service Documentation
+# Account mail
 
-## Overview
+See [ADR 0005](../../../../../../../../docs/engineering/adr/0005-mail-delivery.md) for rollout, key handling and replay. The [outbox](../infrastructure/queue/MailOutbox.java) shares the transaction with signup or recovery. A failed insert aborts the account change. Jobs become visible after commit.
 
-RideConnect sends transactional emails for account verification and password reset.
+The scheduled worker polls every three seconds. Each claim commits independently with SKIP LOCKED and a fresh lease ID. A lost claim becomes available after two minutes. Delivery uses bounded SMTP connection, read and write timeouts. Completion deletes the matching lease. Failure waits 30 seconds and allows three retries by default. An exhausted job becomes dead. A stalled worker cannot acknowledge a later claim. Never log message bodies, provider exceptions, recipient details or proofs.
 
-The flow is simple:
-
-1. Auth actions trigger an email send
-2. The backend builds a frontend link with a token
-3. A Thymeleaf HTML template is rendered
-4. The message is sent through SMTP asynchronously
-
-## Main components
-
-- `EmailService`: sends verification and password reset emails
-- `EmailTemplateService`: renders the HTML email content
-- `EmailProperties`: holds email-related configuration
-- `EmailConfig`: configures the Thymeleaf email template engine
-- `AsyncConfig`: runs email sending in the background
-
-## How it works
-
-- `AuthService.register(...)` sends a verification email
-- `AuthService.requestPasswordReset(...)` sends a password reset email
-- The email includes a link to the frontend page using the token as a query parameter
-- The HTML body is rendered from templates in `src/main/resources/templates/email/`
-
-## Configuration
-
-Email settings come from:
-
-- `spring.mail.*` for SMTP connection details
-- `app.email.*` for sender info and frontend URLs
-
-## Email Queue
-
-The application uses a Redis-backed email queue to decouple email generation from SMTP delivery.
-
-- `EmailQueuePort` defines the queue contract.
-- `RedisEmailQueue` serializes `EmailJob` objects to JSON and pushes them into a Redis list.
-- `EmailQueueWorker` polls the queue on a schedule and dispatches jobs to `EmailService`.
-- Failed jobs are retried up to `app.email-queue.max-retries`, and then moved to a dead letter queue.
-- Queue keys are configured by `app.email-queue.queue-key` and `app.email-queue.dead-letter-key`.
-
-The queue worker is enabled by `app.email-queue.worker.enabled` and polls at `app.email-queue.poll-interval-ms`.
-
-## Notes
-
-- Email sending is asynchronous, so it does not block API requests
-- Failures are logged but do not fail the request flow
-- The current implementation supports verification and password reset emails only
+Verification expires in 24 hours and reset in one hour. Links carry the proof in the URL fragment. The frontend sends JSON to POST /api/v1/auth/verify-email or /reset-password. Keep request bodies out of logs and disable link rewriting. Older query links need reissue. The test profile disables scheduling. [MailOutboxIT](../../../../../../test/java/com/example/RideConnect/MailOutboxIT.java) uses a fake sender.

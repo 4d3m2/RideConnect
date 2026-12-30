@@ -8,8 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -64,11 +62,6 @@ public class JpaUserRepository implements UserRepository {
     return springDataRepo.findByCin(cin);
   }
 
-  @Override
-  public Page<User> findAll(Pageable pageable) {
-    return springDataRepo.findAll(pageable);
-  }
-
   // Existence checks
   @Override
   public boolean existsByEmail(String email) {
@@ -87,7 +80,17 @@ public class JpaUserRepository implements UserRepository {
 
   @Override
   public Optional<User> findByEmailForAuth(String email) {
-    return springDataRepo.findByEmail(email);
+    return springDataRepo.findLockedByEmail(email);
+  }
+
+  @Override
+  public Optional<User> lockAccount(UUID id) {
+    return springDataRepo.findLockedById(id);
+  }
+
+  @Override
+  public Optional<User> lockResetOwner(String hash) {
+    return springDataRepo.lockResetOwner(hash);
   }
 
   @Override

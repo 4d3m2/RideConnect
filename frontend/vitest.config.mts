@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     environment: 'jsdom',
+    include: ['src/**/*.test.{ts,tsx}'],
     coverage: { reporter: ['text-summary', 'lcov'], include: ['src/**/*.{ts,tsx}'] },
   },
 });

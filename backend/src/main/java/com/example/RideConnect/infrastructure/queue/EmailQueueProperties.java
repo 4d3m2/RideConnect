@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class EmailQueueProperties {
 
   private String queueKey = "rideconnect:email:queue";
-  private String deadLetterKey = "rideconnect:email:queue:dead";
+
   private int maxRetries = 3;
   private long pollIntervalMs = 1000;
   private Worker worker = new Worker();

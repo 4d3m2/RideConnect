@@ -1,10 +1,8 @@
 package com.example.RideConnect.infrastructure.redis;
 
-import com.example.RideConnect.common.logging.LogMessages;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
@@ -29,6 +27,27 @@ public class RateLimiterService {
             """,
           Long.class);
 
+  private static String digest(String input) {
+    try {
+      return java.util.HexFormat.of()
+          .formatHex(
+              java.security.MessageDigest.getInstance("SHA-256")
+                  .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  public void check(String action, String identifier, int limit, int windowSeconds) {
+    String key = action + ":" + digest(identifier);
+    if (!isAllowed(key, limit, windowSeconds, true)) {
+      long ttl = getRetryAfterSeconds(key);
+      if (ttl < 0) throw new com.example.RideConnect.api.exception.LimiterUnavailableException();
+      throw new com.example.RideConnect.api.exception.TooManyRequestsException(
+          "Too many attempts. Please try again later.", Math.max(1, ttl));
+    }
+  }
+
   public boolean isAllowed(String key, int limit, int windowSeconds, boolean failClosed) {
     String redisKey = KEY_PREFIX + key;
 
@@ -37,17 +56,20 @@ public class RateLimiterService {
           stringRedisTemplate.execute(
               RATE_LIMIT_SCRIPT, List.of(redisKey), String.valueOf(windowSeconds));
 
-      long current = count != null ? count : 0;
+      if (count == null)
+        throw new com.example.RideConnect.api.exception.LimiterUnavailableException();
+      long current = count;
 
       if (current > limit) {
-        log.warn(LogMessages.RATE_LIMIT.EXCEEDED(key));
+        log.warn("Authentication request throttled");
         return false;
       }
 
       return true;
 
-    } catch (RedisConnectionFailureException ex) {
-      log.error(LogMessages.RATE_LIMIT.UNAVAILABLE(redisKey, failClosed, ex.getMessage()));
+    } catch (org.springframework.dao.DataAccessException ex) {
+      log.error("Rate limit storage unavailable");
+      if (failClosed) throw new com.example.RideConnect.api.exception.LimiterUnavailableException();
       return !failClosed;
     }
   }
@@ -55,9 +77,9 @@ public class RateLimiterService {
   public long getRetryAfterSeconds(String key) {
     try {
       Long ttl = stringRedisTemplate.getExpire(KEY_PREFIX + key);
-      return ttl != null && ttl > 0 ? ttl : 0;
-    } catch (RedisConnectionFailureException ex) {
-      return 0;
+      return ttl == null ? -1 : Math.max(0, ttl);
+    } catch (org.springframework.dao.DataAccessException ex) {
+      return -1;
     }
   }
 }

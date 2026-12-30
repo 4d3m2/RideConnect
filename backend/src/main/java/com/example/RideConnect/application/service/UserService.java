@@ -6,7 +6,6 @@ import com.example.RideConnect.application.dto.request.AdminUpdateRequestDto;
 import com.example.RideConnect.application.dto.request.CompleteProfileRequestDto;
 import com.example.RideConnect.application.dto.request.UpdateUserRequestDto;
 import com.example.RideConnect.application.dto.response.AdminUserDto;
-import com.example.RideConnect.application.dto.response.PageResponse;
 import com.example.RideConnect.application.dto.response.PublicUserDto;
 import com.example.RideConnect.application.dto.response.UserResponseDto;
 import com.example.RideConnect.application.port.UserRepository;
@@ -17,16 +16,11 @@ import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,30 +70,6 @@ public class UserService {
       throw new BadRequestException(ex.getMessage());
     }
     return userMapper.toAdmin(userRepository.save(user));
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // FIND ALL (Paginated)
-  // ═══════════════════════════════════════════════════════════════
-
-  public PageResponse<AdminUserDto> findAll(int page, int size) {
-    int safeSize = Math.min(size, 100);
-    log.info(LogMessages.USER.FETCH_ALL_START(page, safeSize));
-
-    Pageable pageable = PageRequest.of(page, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-
-    Page<User> userPage = userRepository.findAll(pageable);
-    List<AdminUserDto> content = userMapper.toAdminList(userPage.getContent());
-
-    log.info(LogMessages.USER.FETCH_ALL_SUCCESS(content.size(), page, userPage.getTotalElements()));
-
-    return new PageResponse<>(
-        content,
-        userPage.getNumber(),
-        userPage.getSize(),
-        userPage.getTotalElements(),
-        userPage.getTotalPages(),
-        userPage.isLast());
   }
 
   // ═══════════════════════════════════════════════════════════════

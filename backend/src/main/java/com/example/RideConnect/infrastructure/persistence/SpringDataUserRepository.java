@@ -34,6 +34,17 @@ interface SpringDataUserRepository extends JpaRepository<User, UUID> {
 
   Optional<User> findByEmail(String email);
 
+  @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+  Optional<User> findLockedByEmail(String email);
+
+  @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+  Optional<User> findLockedById(UUID id);
+
+  @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "select u from User u where u.id = (select t.user.id from PasswordResetToken t where t.tokenHash = :hash)")
+  Optional<User> lockResetOwner(@Param("hash") String hash);
+
   Optional<User> findByCin(String cin);
 
   boolean existsByEmail(String email);
@@ -76,5 +87,6 @@ interface SpringDataUserRepository extends JpaRepository<User, UUID> {
   // Finds a user by their OAuth2 provider enum + provider-specific subject ID.
   Optional<User> findByAuthProviderAndProviderId(AuthProvider authProvider, String providerId);
 
+  @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
   Optional<User> findByVerificationTokenHash(String verificationTokenHash);
 }

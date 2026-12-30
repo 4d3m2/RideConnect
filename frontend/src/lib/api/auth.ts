@@ -8,7 +8,12 @@ import {
   ChangePasswordRequest,
   ResetPasswordRequest,
 } from '@/lib/types/auth';
-import { AUTH_ENDPOINTS, USER_ENDPOINTS, OAUTH_ENDPOINTS, API_BASE_URL } from '@/lib/constants/auth';
+import {
+  AUTH_ENDPOINTS,
+  USER_ENDPOINTS,
+  OAUTH_ENDPOINTS,
+  API_BASE_URL,
+} from '@/lib/constants/auth';
 
 /**
  * authApi — all authentication and user identity operations.
@@ -18,7 +23,6 @@ import { AUTH_ENDPOINTS, USER_ENDPOINTS, OAUTH_ENDPOINTS, API_BASE_URL } from '@
  * This module only knows about business operations, not token mechanics.
  */
 export const authApi = {
-
   /**
    * Authenticates with email + password.
    * Backend sets accessToken + refreshToken cookies on success.
@@ -39,17 +43,14 @@ export const authApi = {
    * Ends the current session.
    * Backend revokes the refresh token and clears both cookies.
    */
-  logout: (): Promise<void> =>
-    apiClient.post<void>(AUTH_ENDPOINTS.LOGOUT),
+  logout: (): Promise<void> => apiClient.post<void>(AUTH_ENDPOINTS.LOGOUT),
 
   /**
    * Verifies email address using the token from the verification link.
-   * Token is sent as a query parameter — matches backend @RequestParam.
+   * The verification link is redeemed once.
    */
   verifyEmail: (token: string): Promise<MessageResponse> =>
-    apiClient.post<MessageResponse>(
-      `${AUTH_ENDPOINTS.VERIFY_EMAIL}?token=${encodeURIComponent(token)}`
-    ),
+    apiClient.post<MessageResponse>(AUTH_ENDPOINTS.VERIFY_EMAIL, { token }),
 
   /**
    * Gets the currently authenticated user's profile.
@@ -58,18 +59,7 @@ export const authApi = {
    * If the cookie is missing or expired → throws ApiError (401).
    * The AuthProvider catches this and leaves the user as unauthenticated.
    */
-  getMe: (): Promise<User> =>
-    apiClient.get<User>(USER_ENDPOINTS.ME),
-
-  /**
-   * Rotates the session — new cookies replace the old ones.
-   * Called automatically by apiClient interceptor on 401.
-   * Can also be called manually to get a fresh user object.
-   *
-   * No request body needed — refreshToken cookie is sent by the browser.
-   */
-  refreshSession: (): Promise<User> =>
-    apiClient.post<User>(AUTH_ENDPOINTS.REFRESH),
+  getMe: (): Promise<User> => apiClient.get<User>(USER_ENDPOINTS.ME),
 
   /**
    * Sends a password reset email if the address is registered.
@@ -77,9 +67,7 @@ export const authApi = {
    * (prevents email enumeration — backend enforces this).
    */
   requestPasswordReset: (email: string): Promise<MessageResponse> =>
-    apiClient.post<MessageResponse>(
-      `${AUTH_ENDPOINTS.REQUEST_RESET}?email=${encodeURIComponent(email)}`
-    ),
+    apiClient.post<MessageResponse>(AUTH_ENDPOINTS.REQUEST_RESET, { email }),
 
   /**
    * Resets the password using the token from the reset email.
@@ -98,10 +86,13 @@ export const authApi = {
 
   /**
    * Completes the profile for an OAuth2 user.
-   * Fills in fields Google/GitHub don't provide (CIN, phone, birthDate, sex).
+   * Fills in fields Google does not provide (CIN, phone, birthDate, sex).
    * Returns the updated User with profileComplete=true.
    */
-  completeProfile: (userId: string, data: CompleteProfileRequest): Promise<User> =>
+  completeProfile: (
+    userId: string,
+    data: CompleteProfileRequest,
+  ): Promise<User> =>
     apiClient.put<User>(USER_ENDPOINTS.COMPLETE_PROFILE(userId), data),
 
   /**
@@ -114,9 +105,5 @@ export const authApi = {
    */
   loginWithGoogle: (): void => {
     window.location.href = API_BASE_URL + OAUTH_ENDPOINTS.GOOGLE;
-  },
-
-  loginWithGithub: (): void => {
-    window.location.href = API_BASE_URL + OAUTH_ENDPOINTS.GITHUB;
   },
 };

@@ -45,6 +45,18 @@ interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshToken, U
    */
   Optional<RefreshToken> findByTokenId(String tokenId);
 
+  @Modifying
+  @Query(
+      """
+    update RefreshToken r set r.revoked=true, r.revokedAt=:now
+    where r.user.id=:userId and not r.revoked and r.familyId=(
+    select t.familyId from RefreshToken t where t.tokenId=:tokenId and t.user.id=:userId)
+    """)
+  int revokeFamily(
+      @Param("userId") UUID userId,
+      @Param("tokenId") String tokenId,
+      @Param("now") LocalDateTime now);
+
   /**
    * Bulk revocation — single UPDATE for all active user tokens. @Modifying tells Spring Data this
    * query mutates data. clearAutomatically = true — clears the first-level cache after the UPDATE

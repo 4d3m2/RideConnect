@@ -1,10 +1,6 @@
 package com.example.RideConnect.infrastructure.queue;
 
-import com.example.RideConnect.application.port.EmailQueuePort;
-import com.example.RideConnect.common.logging.LogMessages;
-import com.example.RideConnect.infrastructure.email.EmailJob;
 import com.example.RideConnect.infrastructure.email.EmailService;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -19,46 +15,37 @@ import org.springframework.stereotype.Component;
     havingValue = "true",
     matchIfMissing = true)
 public class EmailQueueWorker {
-
-  private final EmailQueuePort emailQueuePort;
-  private final EmailService emailService;
-  private final EmailQueueProperties properties;
+  private final MailOutbox outbox;
+  private final EmailService mail;
 
   @Scheduled(fixedDelayString = "${app.email-queue.poll-interval-ms:3000}")
   public void processNext() {
-    emailQueuePort.poll().ifPresent(this::process);
-  }
-
-  private void process(EmailJob job) {
-    log.info(LogMessages.QUEUE.PROCESSING(job.type().name(), job.to()));
-    try {
-      dispatch(job);
-      log.info(LogMessages.QUEUE.PROCESSED(job.type().name(), job.to()));
-    } catch (Exception ex) {
-      log.error(LogMessages.QUEUE.FAILED(job.type().name(), job.to(), ex.getMessage()), ex);
-      handleFailure(job);
-    }
-  }
-
-  private void dispatch(EmailJob job) {
-    switch (job.type()) {
-      case VERIFICATION ->
-          emailService.sendVerificationEmail(
-              job.to(), UUID.fromString(job.userId()), job.name(), job.token());
-      case PASSWORD_RESET -> emailService.sendPasswordResetEmail(job.to(), job.name(), job.token());
-    }
-  }
-
-  private void handleFailure(EmailJob job) {
-    if (job.hasExceededMaxRetries(properties.getMaxRetries())) {
-      emailQueuePort.deadLetter(job);
-      return;
-    }
-    EmailJob retry = job.withNextRetry();
-    emailQueuePort.enqueue(retry);
-    log.warn(
-        LogMessages.QUEUE.REQUEUED(
-            job.type().name(), job.to(),
-            retry.retryCount(), properties.getMaxRetries()));
+    outbox
+        .claim()
+        .ifPresent(
+            job -> {
+              try {
+                outbox
+                    .liveMessage(job)
+                    .ifPresent(
+                        message -> {
+                          switch (job.type()) {
+                            case VERIFICATION ->
+                                mail.sendVerificationEmail(
+                                    message.email(),
+                                    job.account(),
+                                    message.name(),
+                                    message.token());
+                            case PASSWORD_RESET ->
+                                mail.sendPasswordResetEmail(
+                                    message.email(), message.name(), message.token());
+                          }
+                        });
+              } catch (RuntimeException failed) {
+                log.warn("Mail delivery failed kind={} dead={}", job.type(), outbox.failed(job));
+                return;
+              }
+              outbox.finish(job);
+            });
   }
 }

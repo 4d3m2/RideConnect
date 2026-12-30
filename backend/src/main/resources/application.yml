@@ -27,6 +27,7 @@ spring:
 
   data:
     redis:
+      connect-timeout: 2000ms
       host: ${REDIS_HOST}
       port: ${REDIS_PORT}
       password: ${REDIS_PASSWORD}
@@ -71,6 +72,8 @@ logging:
     org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer: ERROR
 
 app:
+  mail-key: ${MAIL_TOKEN_SECRET}
+  browser-origin: ${FRONTEND_URL}
   jwt:
     access-secret: ${JWT_ACCESS_SECRET}    # min 256-bit key
     refresh-secret: ${JWT_REFRESH_SECRET}  # different secret from access
@@ -92,19 +95,19 @@ app:
     redirect-uri: ${REDIRECT_URI}
     # The frontend URL — where we redirect after OAuth2 success
   cookie:
-    secure: false # Dev only set to true on prod
+    secure: true
 
   cache:
     users-ttl-seconds: 300
 
   email-queue:
     queue-key:       rideconnect:email:queue
-    dead-letter-key: rideconnect:email:queue:dead
     max-retries:     3
     poll-interval-ms: 3000
     worker:
       enabled: true
 server:
+  forward-headers-strategy: none
   port: 8080
 
 ---

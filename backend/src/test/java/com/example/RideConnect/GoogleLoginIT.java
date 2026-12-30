@@ -3,7 +3,9 @@ package com.example.RideConnect;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.RideConnect.application.port.UserRepository;
+import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
+import com.example.RideConnect.helper.AuthTestFactory;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.CookieManager;
@@ -32,6 +34,7 @@ import org.springframework.web.util.UriComponentsBuilder;
     properties = "server.address=127.0.0.1")
 class GoogleLoginIT {
   private static HttpServer provider;
+  private static volatile String subject = "sample";
   @Autowired UserRepository accounts;
 
   @DynamicPropertySource
@@ -45,7 +48,7 @@ class GoogleLoginIT {
     respond(
         "/user",
         """
-        {"sub":"123456789012345678901","email":"sample@example.invalid","email_verified":true,
+        {"sub":"%s","email":"%s@example.invalid","email_verified":%b,
          "given_name":"Sample","family_name":"Passenger"}
         """);
     provider.start();
@@ -61,7 +64,9 @@ class GoogleLoginIT {
         path,
         exchange -> {
           try (exchange) {
-            byte[] body = json.getBytes(StandardCharsets.UTF_8);
+            String id = "sample".equals(subject) ? "123456789012345678901" : subject;
+            String reply = json.formatted(id, subject, !"unverified".equals(subject));
+            byte[] body = reply.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
@@ -106,5 +111,45 @@ class GoogleLoginIT {
   private HttpResponse<Void> get(HttpClient browser, String url) throws Exception {
     var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).build();
     return browser.send(request, HttpResponse.BodyHandlers.discarding());
+  }
+
+  @Test
+  void unverifiedProviderEmailCannotIssueCookies(@Value("${local.server.port}") int port)
+      throws Exception {
+    assertDenied(port, "unverified", "oauth2_failed");
+    assertThat(accounts.findByEmail("unverified@example.invalid")).isEmpty();
+  }
+
+  @Test
+  void conflictingEmailCannotLinkOrRevealLocalProvider(@Value("${local.server.port}") int port)
+      throws Exception {
+    var local = AuthTestFactory.aLocalUser();
+    local.setId(null);
+    local.setEmail("conflict@example.invalid");
+    var id = accounts.save(local).getId();
+    assertDenied(port, "conflict", "email_conflict");
+    var unchanged = accounts.findByEmail(local.getEmail()).orElseThrow();
+    assertThat(unchanged.getId()).isEqualTo(id);
+    assertThat(unchanged.getAuthProvider()).isEqualTo(AuthProvider.LOCAL);
+    assertThat(unchanged.getProviderId()).isNull();
+    assertThat(accounts.findByAuthProviderAndProviderId(AuthProvider.GOOGLE, "conflict")).isEmpty();
+  }
+
+  private void assertDenied(int port, String identity, String error) throws Exception {
+    String base = "http://127.0.0.1:" + port;
+    subject = identity;
+    try (var browser = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
+      var start = get(browser, base + "/oauth2/authorize/google");
+      var location = start.headers().firstValue("Location").orElseThrow();
+      var state =
+          UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst("state");
+      var response = get(browser, base + "/login/oauth2/code/google?code=synthetic&state=" + state);
+      assertThat(response.headers().firstValue("Location"))
+          .contains("https://example.invalid/oauth2/callback?error=" + error);
+      assertThat(response.headers().allValues("Set-Cookie"))
+          .noneMatch(c -> c.startsWith("accessToken=") || c.startsWith("refreshToken="));
+    } finally {
+      subject = "sample";
+    }
   }
 }

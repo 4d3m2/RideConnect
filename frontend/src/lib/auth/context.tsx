@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useEffect, useState } from 'react';
 import { authApi } from '@/lib/api/auth';
 import {
   AuthContextType,
+  CompleteProfileRequest,
   MessageResponse,
   RegisterRequest,
   ResetPasswordRequest,
@@ -25,15 +26,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const restoreSession = async () => {
       try {
         setIsLoading(true);
-        /*
-         * getMe() uses the accessToken cookie (sent automatically).
-         * Success → user was previously logged in, session still valid.
-         * Failure → no valid session, user stays as unauthenticated.
-         *
-         * The apiClient interceptor does NOT retry /users/me on 401
-         * during init — if the cookie is missing, we just show the
-         * login page. We don't want a refresh loop on initial load.
-         */
         const currentUser = await authApi.getMe();
         setUser(currentUser);
         setIsAuthenticated(true);
@@ -123,7 +115,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(true);
       setError(null);
 
-      return await authApi.resetPassword(data);
+      const result = await authApi.resetPassword(data);
+      setUser(null);
+      setIsAuthenticated(false);
+      return result;
     } catch (err) {
       const message = extractMessage(err, 'Request failed');
       setError(message);
@@ -134,35 +129,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    setError(null);
     try {
-      setIsLoading(true);
-      setError(null);
       await authApi.logout();
-    } catch {
-      /*
-       * Logout failed — backend might be unreachable.
-       * We still clear local state — the user is effectively logged out
-       * on the frontend even if the server couldn't revoke the token.
-       * The token will expire naturally.
-       */
-    } finally {
       setUser(null);
       setIsAuthenticated(false);
-      setIsLoading(false);
+    } catch {
+      setError('Sign out failed. Please try again.');
     }
   }, []);
 
-  const refreshSession = useCallback(async () => {
-    try {
-      const updatedUser = await authApi.refreshSession();
-      setUser(updatedUser);
-      setIsAuthenticated(true);
-    } catch {
-      setUser(null);
-      setIsAuthenticated(false);
-      throw new Error('Session refresh failed. Please log in again.');
-    }
-  }, []);
+  const completeProfile = useCallback(
+    async (data: CompleteProfileRequest) => {
+      if (!user) throw new Error('Sign in first.');
+      setUser(await authApi.completeProfile(user.id, data));
+    },
+    [user],
+  );
 
   const value: AuthContextType = {
     user,
@@ -174,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     resetPassword,
     requestReset,
-    refreshSession,
+    completeProfile,
     clearError,
   };
 

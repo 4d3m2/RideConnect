@@ -8,9 +8,7 @@ import com.example.RideConnect.application.service.AuthResult;
 import com.example.RideConnect.application.service.AuthService;
 import com.example.RideConnect.common.ApiRoutes;
 import com.example.RideConnect.common.annotation.RateLimit;
-import com.example.RideConnect.common.ratelimit.RateLimitScope;
 import com.example.RideConnect.infrastructure.mapper.UserMapper;
-import com.example.RideConnect.infrastructure.redis.RateLimiterService;
 import com.example.RideConnect.infrastructure.security.CookieService;
 import com.example.RideConnect.infrastructure.security.jwt.AuthenticatedUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,39 +29,31 @@ public class AuthController {
   private final AuthService authService;
   private final CookieService cookieService;
   private final UserMapper userMapper;
-  private final RateLimiterService rateLimiterService;
 
   // ── POST /api/v1/auth/register ────────────────────────────────
+  private final com.example.RideConnect.infrastructure.redis.RateLimiterService limiter;
+
+  @RateLimit(limit = 12, windowSeconds = 3600)
   @PostMapping("/register")
   public ResponseEntity<MessageResponseDto> register(@Valid @RequestBody RegisterRequestDto dto) {
     return ResponseEntity.ok(authService.register(dto));
   }
 
   // ── POST /api/v1/auth/verify-email ────────────────────────────
+  @RateLimit(limit = 10, windowSeconds = 300)
   @PostMapping("/verify-email")
-  public ResponseEntity<MessageResponseDto> verifyEmail(@RequestParam String token) {
-    /*
-     * Token comes as a query parameter: /verify-email?token=xxx
-     *
-     * The frontend reads it from the URL after the user clicks
-     * the email link and calls this endpoint.
-     *
-     * WHY @RequestParam and not @RequestBody?
-     * The verification link in the email is a GET link that the
-     * frontend intercepts. The frontend then sends the token.
-     * Query param is the simplest contract for the frontend.
-     */
-    return ResponseEntity.ok(authService.verifyEmail(token));
+  public ResponseEntity<MessageResponseDto> verifyEmail(
+      @Valid @RequestBody VerificationRequest request) {
+    return ResponseEntity.ok(authService.verifyEmail(request.token()));
   }
+
+  public record VerificationRequest(
+      @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 128)
+          String token) {}
 
   // ── POST /api/v1/auth/login ───────────────────────────────────
   @PostMapping("/login")
-  @RateLimit(
-      scope = RateLimitScope.IP,
-      limit = 5,
-      windowSeconds = 300,
-      failClosed = false,
-      message = "Too many login attempts. Please try again in 5 minutes.")
+  @RateLimit(limit = 5, windowSeconds = 300)
   public ResponseEntity<UserResponseDto> login(
       @Valid @RequestBody LoginRequestDto dto, HttpServletResponse response) {
 
@@ -82,7 +72,13 @@ public class AuthController {
       HttpServletRequest request, HttpServletResponse response) {
 
     String rawRefreshToken = requireRefreshToken(request, response);
-    AuthResult result = authService.refresh(rawRefreshToken);
+    AuthResult result;
+    try {
+      result = authService.refresh(rawRefreshToken);
+    } catch (UnauthorizedException denied) {
+      cookieService.clearTokenCookies(response);
+      throw denied;
+    }
     cookieService.setTokenCookies(response, result.accessToken(), result.refreshToken());
     return ResponseEntity.ok(userMapper.toResponse(result.user()));
   }
@@ -124,22 +120,25 @@ public class AuthController {
    * Always returns the same success message.
    */
   @PostMapping("/request-reset")
-  @RateLimit(
-      scope = RateLimitScope.EMAIL,
-      limit = 3,
-      windowSeconds = 3600,
-      failClosed = false,
-      message = "Too many reset requests for this email. Please try again in 5 minutes.")
+  @RateLimit(limit = 10, windowSeconds = 3600)
   public ResponseEntity<MessageResponseDto> requestPasswordReset(
-      @RequestParam @Email String email) {
-    return ResponseEntity.ok(authService.requestPasswordReset(email));
+      @Valid @RequestBody RecoveryRequest dto) {
+    limiter.check("reset-email", dto.email().strip().toLowerCase(java.util.Locale.ROOT), 3, 3600);
+    return ResponseEntity.ok(authService.requestPasswordReset(dto.email()));
   }
+
+  public record RecoveryRequest(
+      @jakarta.validation.constraints.NotBlank
+          @Email
+          @jakarta.validation.constraints.Size(max = 254)
+          String email) {}
 
   // ── POST /api/v1/auth/reset-password ──────────────────────────
   /*
    * Public — token IS the authentication.
    * Token + new password in body.
    */
+  @RateLimit(limit = 10, windowSeconds = 300)
   @PostMapping("/reset-password")
   public ResponseEntity<MessageResponseDto> resetPassword(
       @Valid @RequestBody ResetPasswordRequestDto dto, HttpServletResponse response) {
@@ -160,13 +159,5 @@ public class AuthController {
     }
 
     return token;
-  }
-
-  private String extractClientIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
   }
 }

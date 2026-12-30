@@ -36,7 +36,8 @@ public class JpaRefreshTokenRepository implements RefreshTokenRepository {
 
   @Override
   public RefreshToken save(RefreshToken refreshToken) {
-    return springDataRepo.save(refreshToken);
+    // Flush the revoked predecessor before inserting its successor (V3 unique index).
+    return springDataRepo.saveAndFlush(refreshToken);
   }
 
   @Override
@@ -58,6 +59,11 @@ public class JpaRefreshTokenRepository implements RefreshTokenRepository {
      * which has NO filters — returns whatever exists.
      */
     return springDataRepo.findByTokenId(tokenId);
+  }
+
+  @Override
+  public int revokeFamily(UUID userId, String tokenId) {
+    return springDataRepo.revokeFamily(userId, tokenId, LocalDateTime.now());
   }
 
   @Override

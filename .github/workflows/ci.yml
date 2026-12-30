@@ -69,6 +69,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.24.0'
+      - name: Verify browser session against the loopback API
+        env:
+          BROWSER_CAPTURE: ${{ runner.temp }}/browser-review
+        run: bash scripts/ci/browser.sh
+      - name: Attach synthetic sign-in screenshots to the PR run
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-review
+          path: |
+            ${{ runner.temp }}/browser-review/login-mobile.png
+            ${{ runner.temp }}/browser-review/dashboard.png
+          if-no-files-found: error
+          retention-days: 7
+
   frontend:
     name: Frontend
     runs-on: ubuntu-24.04

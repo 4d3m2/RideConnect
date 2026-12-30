@@ -58,7 +58,8 @@ class AuthServiceSecurityTest {
       User user = aLocalUser();
       ChangePasswordRequestDto request = aChangePasswordRequest();
 
-      when(userRepository.findById(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.findSessionUser(LOCAL_USER_ID, TOKEN_ID)).thenReturn(Optional.of(user));
       when(passwordEncoder.matches(request.currentPassword(), user.getPassword())).thenReturn(true);
       when(passwordEncoder.encode(request.newPassword())).thenReturn("$2a$10$newHashedPassword");
       when(userRepository.save(user)).thenReturn(user);
@@ -86,7 +87,8 @@ class AuthServiceSecurityTest {
     void shouldThrowWhenCurrentPasswordIsWrong() {
       // Arrange
       User user = aLocalUser();
-      when(userRepository.findById(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.lockAccount(LOCAL_USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.findSessionUser(LOCAL_USER_ID, TOKEN_ID)).thenReturn(Optional.of(user));
       when(passwordEncoder.matches(anyString(), eq(user.getPassword()))).thenReturn(false);
 
       // Act + Assert
@@ -106,7 +108,9 @@ class AuthServiceSecurityTest {
     void shouldThrowForOAuth2User() {
       // Arrange
       User oauthUser = anOAuth2User();
-      when(userRepository.findById(OAUTH2_USER_ID)).thenReturn(Optional.of(oauthUser));
+      when(userRepository.lockAccount(OAUTH2_USER_ID)).thenReturn(Optional.of(oauthUser));
+      when(userRepository.findSessionUser(OAUTH2_USER_ID, TOKEN_ID))
+          .thenReturn(Optional.of(oauthUser));
 
       // Act + Assert
       assertThatThrownBy(
@@ -136,6 +140,7 @@ class AuthServiceSecurityTest {
       when(userRepository.findByEmailForAuth(user.getEmail())).thenReturn(Optional.of(user));
       when(passwordResetTokenRepository.countActiveTokensByUser(LOCAL_USER_ID)).thenReturn(0L);
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(emailQueuePort.enqueue(any(), any())).thenReturn("synthetic");
       when(passwordResetTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       // Act
@@ -145,13 +150,7 @@ class AuthServiceSecurityTest {
       assertThat(result.message()).contains("If an account");
 
       verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-      verify(emailQueuePort)
-          .enqueue(
-              argThat(
-                  job ->
-                      job.to().equals(user.getEmail())
-                          && job.name().equals(user.getName())
-                          && job.type() == EmailJobType.PASSWORD_RESET));
+      verify(emailQueuePort).enqueue(user.getId(), EmailJobType.PASSWORD_RESET);
     }
 
     @Test
@@ -176,7 +175,7 @@ class AuthServiceSecurityTest {
        * This test directly verifies enumeration prevention.
        */
       verify(passwordResetTokenRepository, never()).save(any());
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
     }
 
     @Test
@@ -192,7 +191,7 @@ class AuthServiceSecurityTest {
 
       // Assert — same response, silently dropped
       assertThat(result.message()).contains("If an account");
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
 
@@ -216,7 +215,7 @@ class AuthServiceSecurityTest {
        * The response is identical to a successful request.
        * An attacker can't use rate limit errors to enumerate emails.
        */
-      verify(emailQueuePort, never()).enqueue(any());
+      verify(emailQueuePort, never()).enqueue(any(), any());
       verify(passwordResetTokenRepository, never()).save(any());
     }
   }
@@ -238,9 +237,10 @@ class AuthServiceSecurityTest {
       String rawToken = "valid-raw-token";
 
       when(jwtService.hashToken(rawToken)).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(user));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.of(resetToken));
-      when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
       when(passwordEncoder.encode(anyString())).thenReturn("$2a$10$newHash");
       when(userRepository.save(user)).thenReturn(user);
       when(passwordResetTokenRepository.save(resetToken)).thenReturn(resetToken);
@@ -272,6 +272,7 @@ class AuthServiceSecurityTest {
     @DisplayName("should throw when token not found")
     void shouldThrowWhenTokenNotFound() {
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(aLocalUser()));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.empty());
 
@@ -292,6 +293,7 @@ class AuthServiceSecurityTest {
       PasswordResetToken usedToken = aUsedResetToken(user);
 
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(aLocalUser()));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.of(usedToken));
       when(refreshTokenRepository.revokeAllForUser(user.getId())).thenReturn(2);
@@ -326,6 +328,7 @@ class AuthServiceSecurityTest {
       PasswordResetToken expiredToken = anExpiredResetToken(user);
 
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(userRepository.lockResetOwner(RESET_TOKEN_HASH)).thenReturn(Optional.of(aLocalUser()));
       when(passwordResetTokenRepository.findByHashIncludingUsed(RESET_TOKEN_HASH))
           .thenReturn(Optional.of(expiredToken));
 
@@ -385,6 +388,7 @@ class AuthServiceSecurityTest {
       when(userRepository.findByEmailForAuth(user.getEmail())).thenReturn(Optional.of(user));
       when(passwordResetTokenRepository.countActiveTokensByUser(any())).thenReturn(0L);
       when(jwtService.hashToken(anyString())).thenReturn(RESET_TOKEN_HASH);
+      when(emailQueuePort.enqueue(any(), any())).thenReturn("synthetic");
       when(passwordResetTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       // Non-existing email path

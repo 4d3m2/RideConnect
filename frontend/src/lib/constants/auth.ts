@@ -35,7 +35,7 @@ export const USER_ENDPOINTS = {
 // ─────────────────────────────────────────────────────────────────
 export const OAUTH_ENDPOINTS = {
   GOOGLE:   '/oauth2/authorize/google',
-  GITHUB:   '/oauth2/authorize/github',
+
 
   CALLBACK: `${typeof window !== 'undefined' ? window.location.origin : ''}/oauth2/callback`,
 } as const;

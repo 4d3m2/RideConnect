@@ -109,7 +109,7 @@ public class PasswordResetToken {
   }
 
   public boolean isExpired() {
-    return LocalDateTime.now().isAfter(this.expiresAt);
+    return !LocalDateTime.now().isBefore(this.expiresAt);
   }
 
   /**

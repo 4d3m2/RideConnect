@@ -4,8 +4,6 @@ import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.AuthProvider;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 public interface UserRepository {
 
@@ -20,13 +18,15 @@ public interface UserRepository {
   // Read Operations
   Optional<User> findById(UUID id);
 
+  Optional<User> lockAccount(UUID id);
+
+  Optional<User> lockResetOwner(String hash);
+
   Optional<User> findSessionUser(UUID userId, String tokenId);
 
   Optional<User> findByEmail(String email);
 
   Optional<User> findByCin(String cin);
-
-  Page<User> findAll(Pageable page);
 
   // Existence check
   boolean existsByEmail(String email);
@@ -48,23 +48,7 @@ public interface UserRepository {
    */
   Optional<User> findByAuthProviderAndProviderId(AuthProvider provider, String providerId);
 
-  /**
-   * Finds a user by email specifically for authentication purposes.
-   *
-   * <p>WHY a separate method from the existing findByEmail()?
-   *
-   * <p>Functionally identical at the JPA level — both load the full User. The distinction is
-   * SEMANTIC and important for two reasons:
-   *
-   * <p>1. Readability: when you see findByEmailForAuth() in AuthService, you immediately know it's
-   * in a security-sensitive context. findByEmail() in UserService is a general lookup.
-   *
-   * <p>2. Future-proofing: if you add field-level encryption or column-level security to sensitive
-   * fields, you might want the auth path to bypass certain filters the general path uses. Having a
-   * separate method gives you that control point.
-   *
-   * <p>Called by: AuthService.login() only.
-   */
+  /** Locks the account through credential verification or reset issuance. */
   Optional<User> findByEmailForAuth(String email);
 
   Optional<User> findByVerificationTokenHash(String tokenHash);

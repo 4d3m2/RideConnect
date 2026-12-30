@@ -52,15 +52,9 @@ public interface RefreshTokenRepository {
    */
   Optional<RefreshToken> findByTokenIdIncludingRevoked(String tokenId);
 
-  /**
-   * Revokes ALL active tokens for a user in a single DB operation.
-   *
-   * <p>This is the "nuclear option" — called when: 1. Token reuse is detected (likely theft) 2.
-   * User changes their password 3. Admin suspends the user 4. Future: user clicks "logout
-   * everywhere"
-   *
-   * @return number of tokens revoked (useful for logging)
-   */
+  /** Revoke the device even if it rotated after request authentication. */
+  int revokeFamily(UUID userId, String tokenId);
+
   int revokeAllForUser(UUID userID);
 
   /**
