@@ -133,7 +133,11 @@ Forgotten password, missing key or suspected compromise requires immediate revoc
 
 ## Inspect the ride prototype
 
-[ADR 0008](docs/engineering/adr/0008-ride-rebuild.md) preserves local `master` at `a8d2773` for read-only comparison. Use these commands from your current branch to inspect the historical journeys without changing the checkout or loading old private settings.
+Fresh clones can complete the [Phase 4 comparison](docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) without `master`. Use the [Phase 0 HTTP results](docs/engineering/phase-0.md#evidence-and-limits) for prototype `a8d2773`. Registration, verification and login succeeded with temporary H2 accounts. The driver created a trip with two available seats. The passenger requested one seat, the driver accepted it and the passenger cancelled the confirmed booking. Availability went from **2 → 1 → 2**.
+
+Compare the rebuilt journey with those results and record intentional differences. The run was sequential. It did not verify browser behavior or competing approvals. The [source review](docs/engineering/phase-0.md#prototype-recovery) found that the UI offered cancellation only for pending requests.
+
+If you have the preserved local `master` at `a8d2773`, you can also inspect it read-only under [ADR 0008](docs/engineering/adr/0008-ride-rebuild.md).
 
 ```sh
 git rev-parse --short master
@@ -141,7 +145,7 @@ git show master:backend/src/main/java/com/example/RideConnect/application/servic
 git show 'master:frontend/src/app/(app)/trips/[id]/page.tsx'
 ```
 
-The remote no longer advertises `master`. If your clone lacks that ref, use the [recorded observations](docs/engineering/phase-0.md#prototype-recovery). The [Phase 4 plan](docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) defines the new implementation and its checks. Use the current [isolated services](#isolated-development-services) for development.
+Use the current [isolated services](#isolated-development-services) for development.
 
 ## Checks and formatting
 
