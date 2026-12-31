@@ -1,11 +1,11 @@
-# Current handoff · Ready for Phase 3.5
+# Current handoff · Phase 3.5 awaiting maintainer review
 
-**2026-12-31.** Phase 3 is complete. [PR #13](https://github.com/4d3m2/RideConnect/pull/13) landed on `main` as `1169d33`. The maintainer confirmed self-review. [PR and main checks passed](phase-3.md#integration--2026-12-31). Phase 3.5 has not started.
+**2026-12-31.** The [Phase 3.5 engineering checks](phase-3.5.md) passed locally on `fix/phase-35-security` through `41b97f5`. The maintainer explicitly kept exit pending for review. **Do not start Phase 4.**
 
-This handoff is on local `docs/phase-3-integration` from `main` at `1169d33`. No documentation PR is open at handoff. Preserve local `master` at `a8d2773`. GitHub has no `master` branch. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement).
+The branch starts at main `1169d33` ([#13 integration and CI](phase-3.md#integration--2026-12-31)) and includes the unpublished `86d3d51` documentation as `2eae48e`. Dependency fixes are in `4b4daa0`. Account controls, V5 and tests are in `41b97f5`. Only local changes follow the verified main. No candidate push, PR, CI run or hosted changes. Preserve `docs/phase-3-integration` and local master `a8d2773`.
 
-Start a new chat for the [Phase 3.5 security review](ROADMAP.md#phase-35--security-review). Carry forward the [release checks](ROADMAP.md#phase-3--account-integrity-and-architecture) and [rollout constraints](phase-3.md#integration-and-recovery). Phase 4 waits for verified Phase 3.5 exit criteria.
+Review the [matrix](phase-3.5-asvs.md), [dependency decisions](phase-3.5-dependencies.md), [rollout](adr/0007-privileged-access.md) and [residual risks](phase-3.5.md#residual-risks-for-maintainer-review). Record the maintainer's decision against the [exit criteria](ROADMAP.md#phase-35--security-review). Resolve any blockers and reverify changed code. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement) for any separately authorized integration.
 
 ## Resume prompt
 
-> Start RideConnect Phase 3.5 only. Read AGENTS.md, docs/engineering/HANDOFF.md, CONTRIBUTING.md, the Phase 3 integration record and the Phase 3.5 roadmap. Verify the current main and CI against the handoff before starting the review. Preserve local master at a8d2773. Use synthetic data and disposable infrastructure, no private settings or real email. Ask before publishing, merging or changing hosted settings. Update the evidence and handoff. Stop before Phase 4.
+> Resume RideConnect Phase 3.5 only on fix/phase-35-security. Read AGENTS.md, HANDOFF.md, CONTRIBUTING.md, phase-3.5.md, its linked evidence and the Phase 3.5 roadmap. Verify branch, base and CI. Exit awaits my review of candidate 41b97f5 and the residual risks. Record my decision only when explicit. Preserve master at a8d2773 and docs/phase-3-integration at 86d3d51. Use synthetic data and disposable services. Ask before publishing, merging or changing hosted settings. Stop before Phase 4.
