@@ -19,7 +19,7 @@
 
 The maintainer confirmed the app is undeployed. Provision separate database identities and review operator authentication, privileged account recovery and MFA before release. Local development still uses one database owner. Require a maintenance window for grants until A2 covers concurrent issuance. Review existing role rows privately if upgrading. Keep old servers offline and roll forward on failure. Never restore public account creation as a rollback.
 
-A2 is next. A3–A5 remain open. The first-publication prompt and account transition have no trip route yet. Wire them together in R2/R5 when recovering publishing. License entry alone does not establish license authenticity.
+A2 is next. A3–A5 remain open. The first-publication prompt and account transition have no trip route yet. Wire them together in R2/R5 when implementing publication. License entry alone does not establish license authenticity.
 
 ## Security planning · 2026-12-29
 

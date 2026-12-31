@@ -84,4 +84,8 @@ Local checks with Java 21, Node 22, synthetic data and isolated settings passed 
 - Isolated frontend `npm ci --offline --ignore-scripts --no-audit`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:coverage` (23 passed) and `NEXT_TELEMETRY_DISABLED=1 npm run build` passed. The sandboxed build stalled during compilation. A separate isolated copy built successfully outside the sandbox.
 - Checked local Markdown links and `git diff --check`. Hosted results above cover the merged revision only. The [production backlog](ROADMAP.md#phase-35--security-review) still includes duplicate values in Hibernate diagnostics, observed again with synthetic inputs.
 
-**Test follow-up · 2026-12-31.** The maintainer authorized publication and reserved review and merge. The [follow-up PR](https://github.com/4d3m2/RideConnect/pulls?q=is%3Apr+head%3Atest%2Fphase-35-auth) uses `test/phase-35-auth` from main `641474e`. `git diff --exit-code 926b1b6 -- backend frontend` confirmed identical tested sources. Only handoff and review documentation changed during transfer. Review the latest checks and feedback before merging. Verify main push CI after integration.
+## Test integration and local cleanup
+
+**2026-12-31.** [PR #15](https://github.com/4d3m2/RideConnect/pull/15) merged from `test/phase-35-auth` based on `641474e` into main at `e73bd50`. [Main push CI](https://github.com/4d3m2/RideConnect/actions/runs/53042660069) passed. `git diff --exit-code 31faaf2 e73bd50` confirmed identical trees.
+
+Before deleting the two local branches, `git diff --exit-code 86d3d51 2eae48e` confirmed that `docs/phase-3-integration` matched the docs commit in PR #14. `git diff 926b1b6 e73bd50` showed only superseded status notes on `fix/phase-35-security`. `git bundle verify` passed for the local recovery copy. `git branch -vv` confirmed only main and master remain locally. Carry the production risks above into Phase 4 in a new chat.

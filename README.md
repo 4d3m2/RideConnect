@@ -9,7 +9,7 @@ RideConnect is a ride-sharing project with an implemented backend authentication
 * Backend: Spring Boot 4, Spring Security, JWT access/refresh cookies, OAuth2 login, email verification, password reset, Redis, Flyway, and user/account management.
 * Frontend: Next.js 16 + React 19 + TypeScript auth UI, custom Axios client, and cookie-based session refresh.
 
-The trip and booking prototype lives on `master`. Work on `main` follows the [integration decision](docs/engineering/adr/0001-delivery.md). [Phase 3](docs/engineering/ROADMAP.md#phase-3--account-integrity-and-architecture) includes security checks in each account change. The [Phase 3.5 security review](docs/engineering/ROADMAP.md#phase-35--security-review) must finish before ride recovery begins.
+The [Phase 3.5 security review](docs/engineering/ROADMAP.md#phase-35--security-review) is complete. [Phase 4](docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) will build trips and bookings from scratch on the existing account platform. The [rebuild decision](docs/engineering/adr/0008-ride-rebuild.md) keeps the historical `master` prototype as a reference for journeys and visual design.
 
 ---
 

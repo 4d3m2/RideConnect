@@ -1,3 +1,6 @@
+# RideConnect product requirements
+
+**Phase 4 design input.** [ADR 0008](../../../../../../../../docs/engineering/adr/0008-ride-rebuild.md) calls for a fresh implementation on `main`. The [Phase 4 roadmap](../../../../../../../../docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) defines delivery scope. Sections 4.2–4.5, 5 and 12 describe intended behavior. Resolve [open product questions](../../../../../../../../docs/engineering/phase-4.md#questions-for-r1) in R1 before treating the proposed states, seat quantities or rebooking limits as API or database contracts. Monetary penalties remain conceptual.
 
 ## 1. System Overview
 
