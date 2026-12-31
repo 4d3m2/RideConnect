@@ -10,6 +10,9 @@ public interface UserRepository {
   // Write Operations
   User save(User user);
 
+  /** Recognize only email and CIN uniqueness failures after a registration rollback. */
+  boolean isRegistrationConflict(RuntimeException failure);
+
   void deleteById(
       UUID id); // This only exists for admin purge operations, we never hard delete instead (status
 

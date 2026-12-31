@@ -29,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * AuthService — orchestrates all authentication use cases.
@@ -45,9 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AuthService {
 
+  private final TransactionOperations transactions;
   private final UserRepository userRepository;
   private final RefreshTokenRepository refreshTokenRepository;
   private final JwtService jwtService;
@@ -68,12 +69,24 @@ public class AuthService {
   // REGISTER
   // ═══════════════════════════════════════════════════════════════
 
-  @Transactional
   public MessageResponseDto register(RegisterRequestDto dto) {
+    // A concurrent insert can win after the prechecks, even at commit-time flush.
+    UUID created;
+    try {
+      created = transactions.execute(status -> registerInTransaction(dto));
+    } catch (RuntimeException failure) {
+      if (!userRepository.isRegistrationConflict(failure)) throw failure;
+      created = null;
+    }
+    if (created != null) log.info(LogMessages.AUTH.REGISTER_SUCCESS(created));
+    return MessageResponseDto.of(ErrorMessages.AUTH.REGISTRATION_SUCCESS());
+  }
+
+  private UUID registerInTransaction(RegisterRequestDto dto) {
     // Apply the same password cost and public response to duplicate identifiers.
     User user = buildUserFromRegistration(dto);
     if (userRepository.existsByEmail(dto.email()) || userRepository.existsByCin(dto.cin())) {
-      return MessageResponseDto.of(ErrorMessages.AUTH.REGISTRATION_SUCCESS());
+      return null;
     }
 
     // ── Domain validation ──────────────────────────────────────
@@ -86,14 +99,13 @@ public class AuthService {
 
     // ── Persist ────────────────────────────────────────────────
     User savedUser = userRepository.save(user);
-    log.info(LogMessages.AUTH.REGISTER_SUCCESS(savedUser.getId()));
 
     // ── Verification token ─────────────────────────────────────
     String proof = emailQueuePort.enqueue(savedUser.getId(), EmailJobType.VERIFICATION);
     savedUser.applyVerificationToken(
         jwtService.hashToken(proof), LocalDateTime.now().plusHours(24));
     userRepository.save(savedUser);
-    return MessageResponseDto.of(ErrorMessages.AUTH.REGISTRATION_SUCCESS());
+    return savedUser.getId();
   }
 
   // ═══════════════════════════════════════════════════════════════
