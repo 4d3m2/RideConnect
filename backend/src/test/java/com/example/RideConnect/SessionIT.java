@@ -28,7 +28,7 @@ class SessionIT extends PostgresFixture {
   User user;
   AuthResult original;
   static final String PASSWORD = "Synthetic!234";
-  static final String NEW_PASSWORD = "Changed!234";
+  static final String NEW_PASSWORD = "Changed passphrase!234";
 
   @BeforeEach
   void login() {
@@ -149,6 +149,32 @@ class SessionIT extends PostgresFixture {
     assertThatThrownBy(() -> auth.resetPassword(pending)).isInstanceOf(BadRequestException.class);
     assertThatThrownBy(() -> login(PASSWORD)).isInstanceOf(UnauthorizedException.class);
     login(NEW_PASSWORD);
+  }
+
+  @Test
+  void concurrentResetRedemptionKeepsOnlyTheWinningPassword() throws Exception {
+    var winner = reset();
+    var loser = new ResetPasswordRequestDto(winner.token(), "Competing passphrase!567");
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      var blocked =
+          transaction.execute(
+              status -> {
+                auth.resetPassword(winner);
+                // Keep the first redemption uncommitted until the second is waiting in PostgreSQL.
+                var attempt = pool.submit(() -> auth.resetPassword(loser));
+                awaitBlockedWriter();
+                return attempt;
+              });
+      assertThatThrownBy(() -> blocked.get(10, TimeUnit.SECONDS))
+          .isInstanceOf(ExecutionException.class)
+          .hasCauseInstanceOf(BadRequestException.class);
+    }
+    var stored =
+        database.queryForObject(
+            "select password from users where id=?", String.class, user.getId());
+    assertThat(encoder.matches(winner.newPassword(), stored)).isTrue();
+    assertThat(encoder.matches(loser.newPassword(), stored)).isFalse();
+    active(0);
   }
 
   @Test

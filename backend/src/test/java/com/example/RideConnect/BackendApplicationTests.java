@@ -2,6 +2,7 @@ package com.example.RideConnect;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.RideConnect.application.dto.request.ResetPasswordRequestDto;
 import com.example.RideConnect.infrastructure.queue.EmailQueueWorker;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -34,11 +35,17 @@ class BackendApplicationTests {
     for (String input :
         java.util.List.of(
             "too short", "RideConnect example", "a".repeat(15), "x".repeat(128) + "y", phrase)) {
-      var dto =
-          new com.example.RideConnect.application.dto.request.ResetPasswordRequestDto(
-              "token", input);
+      var dto = new ResetPasswordRequestDto("token", input);
       assertThat(validation.validate(dto).isEmpty()).isEqualTo(input.equals(phrase));
     }
+  }
+
+  @Test
+  void passwordLengthCountsCodePoints(@Autowired jakarta.validation.Validator validation) {
+    var tooShort = new ResetPasswordRequestDto("token", "😀".repeat(13) + "x");
+    var atLimit = new ResetPasswordRequestDto("token", "😀".repeat(127) + "x");
+    assertThat(validation.validate(tooShort)).isNotEmpty();
+    assertThat(validation.validate(atLimit)).isEmpty();
   }
 
   @Test

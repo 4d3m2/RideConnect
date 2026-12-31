@@ -1,12 +1,12 @@
 # Phase 3.5 · Security review · 2026-12-31
 
-**Evidence reviewed · integration pending.** S1–S5 engineering checks passed on the local candidate. No known unmitigated security release blocker in the reviewed account flows. The maintainer reviewed the documents and reported no concerns. [PR #14](https://github.com/4d3m2/RideConnect/pull/14) awaits checks and full diff review. Stop before Phase 4. This is a scoped review, with no ASVS conformance or production readiness claim.
+**Evidence reviewed · PR #14 merged.** S1–S5 engineering checks passed on the candidate. The maintainer reviewed the documents and reported no concerns. See [integration and review findings](#integration-and-review-findings) for the verified squash and test follow-up. Stop before Phase 4. This is a scoped review, with no ASVS conformance or production readiness claim.
 
 ## S1 · Revision and scope
 
 At intake, `git status --short --branch`, `git log -3 --oneline` and `git branch -vv` showed clean unpublished `docs/phase-3-integration` at `86d3d51`. Local main, origin/main and `gh api repos/4d3m2/RideConnect/branches` agreed on `1169d33`. GitHub listed only main. `gh pr view 13` and `gh run view 52726546539` confirmed [#13](https://github.com/4d3m2/RideConnect/pull/13) merged and [all four main jobs passed](https://github.com/4d3m2/RideConnect/actions/runs/52726546539). PR head `9ea4100` and squash have the same tree. The connector returned 404, so verification used the CLI.
 
-Local `fix/phase-35-security` starts at that main. `2eae48e` carries over the unpublished docs. `4b4daa0` updates dependencies and token parsing. **Reviewed candidate `41b97f5`** includes all fixes, tests and rollout instructions. The published application is unchanged since that candidate. See the [local follow-up](#registration-follow-up). See [publication](#publication) for PR status. Local master remains `a8d2773`.
+Local `fix/phase-35-security` starts at that main. `2eae48e` carries over the unpublished docs. `4b4daa0` updates dependencies and token parsing. **Reviewed candidate `41b97f5`** preceded the [registration follow-up](#registration-follow-up) in `891f509`. See [publication](#publication) for the initial PR. Local master remains `a8d2773`.
 
 [ASVS 5.0.0 matrix](phase-3.5-asvs.md) covers all 253 Level 1 and 2 IDs in the [official CSV](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv). There are 94 evidence rows, 76 inapplicable, 45 incompletely verified, 33 deployment checks and five known target gaps. These are dispositions, not a score. The production target is Level 2. Reviewed the integrated account surface and [Phase 3 evidence](phase-3.md#integration--2026-12-31). Prototype rides, deployed infrastructure, live providers, third-party internals and production data were outside scope.
 
@@ -68,4 +68,20 @@ AuthService now handles the result outside the registration transaction. The per
 
 Java 21 with HOME and PATH only, synthetic fixtures and disposable PostgreSQL 16 and Redis 7. In backend, `./mvnw -o -B -ntp clean spotless:check verify` passed 78 unit/context and 44 integration tests. [MailOutboxIT](../../backend/src/test/java/com/example/RideConnect/MailOutboxIT.java) verified identical responses, a single account and its sole mail job after competing email, CIN and deferred email conflicts. An unrelated unique failure propagated without leaving mail. Root `bash scripts/ci/check-package.sh` passed. Hibernate diagnostics included duplicate field values in the isolated tests. [Track redaction separately](ROADMAP.md#phase-35--security-review). No raw diagnostics retained in Git.
 
-`PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/brave bash scripts/ci/browser.sh` passed both journeys including duplicate signup and single-use recovery. Local link checks, Gitleaks and `git diff --check` passed. Review the local change before any approved push and rerun PR checks.
+`PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/brave bash scripts/ci/browser.sh` passed both journeys including duplicate signup and single-use recovery. Local link checks, Gitleaks and `git diff --check` passed.
+
+## Integration and review findings
+
+**2026-12-31.** GitHub confirmed [PR #14](https://github.com/4d3m2/RideConnect/pull/14) merged from `891f509` against `1169d33`. Local main, origin/main and hosted main agree on squash `641474e`. `git diff --exit-code 891f509 641474e` is empty. Conventions, Backend, Frontend and Scans passed on the [PR head](https://github.com/4d3m2/RideConnect/actions/runs/52944461531) and [main push](https://github.com/4d3m2/RideConnect/actions/runs/52945409908). The remote `fix/phase-35-security` branch was deleted.
+
+Reviewed all three [findings](https://github.com/4d3m2/RideConnect/pull/14#pullrequestreview-6572747373). The [registration thread](https://github.com/4d3m2/RideConnect/pull/14#discussion_r5108011100) still shows unresolved. The merged fix handles only the email and CIN violations after rollback. MailOutboxIT covers both fields, deferred commit, a single surviving job and propagation of an unrelated violation. The thread remains for the maintainer to close.
+
+The remaining two requests are covered by the tests from local commit `926b1b6`. [Java](../../backend/src/test/java/com/example/RideConnect/BackendApplicationTests.java) and [TypeScript](../../frontend/src/lib/auth/auth.test.tsx) reject 14 and accept 128 code points using supplementary characters that take two UTF-16 units each plus one ASCII character. [SessionIT](../../backend/src/test/java/com/example/RideConnect/SessionIT.java) holds the first reset transaction open until PostgreSQL observes the competing request blocked. The same proof with a different valid password must then fail. Only the winner's password matches the stored hash and no session remains active. No runtime, API or migration change.
+
+Local checks with Java 21, Node 22, synthetic data and isolated settings passed after formatting corrections.
+
+- Backend `./mvnw -o -B -ntp clean spotless:check verify` passed 79 unit/context and 45 integration tests with zero skips on disposable PostgreSQL 16 and Redis 7. Root `bash scripts/ci/check-package.sh` passed.
+- Isolated frontend `npm ci --offline --ignore-scripts --no-audit`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:coverage` (23 passed) and `NEXT_TELEMETRY_DISABLED=1 npm run build` passed. The sandboxed build stalled during compilation. A separate isolated copy built successfully outside the sandbox.
+- Checked local Markdown links and `git diff --check`. Hosted results above cover the merged revision only. The [production backlog](ROADMAP.md#phase-35--security-review) still includes duplicate values in Hibernate diagnostics, observed again with synthetic inputs.
+
+**Test follow-up · 2026-12-31.** The maintainer authorized publication and reserved review and merge. The [follow-up PR](https://github.com/4d3m2/RideConnect/pulls?q=is%3Apr+head%3Atest%2Fphase-35-auth) uses `test/phase-35-auth` from main `641474e`. `git diff --exit-code 926b1b6 -- backend frontend` confirmed identical tested sources. Only handoff and review documentation changed during transfer. Review the latest checks and feedback before merging. Verify main push CI after integration.
