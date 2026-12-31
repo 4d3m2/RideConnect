@@ -1,12 +1,12 @@
 # Phase 3.5 · Security review · 2026-12-31
 
-**Decision pending.** S1–S5 engineering checks passed on the local candidate. No known unmitigated security release blocker in the reviewed account flows. The maintainer must review the changes, evidence and residual risks before exit. Phase 4 remains gated. This is a scoped review, with no ASVS conformance or production readiness claim.
+**Evidence reviewed · integration pending.** S1–S5 engineering checks passed on the local candidate. No known unmitigated security release blocker in the reviewed account flows. The maintainer reviewed the documents and reported no concerns. [PR #14](https://github.com/4d3m2/RideConnect/pull/14) awaits checks and full diff review. Stop before Phase 4. This is a scoped review, with no ASVS conformance or production readiness claim.
 
 ## S1 · Revision and scope
 
 At intake, `git status --short --branch`, `git log -3 --oneline` and `git branch -vv` showed clean unpublished `docs/phase-3-integration` at `86d3d51`. Local main, origin/main and `gh api repos/4d3m2/RideConnect/branches` agreed on `1169d33`. GitHub listed only main. `gh pr view 13` and `gh run view 52726546539` confirmed [#13](https://github.com/4d3m2/RideConnect/pull/13) merged and [all four main jobs passed](https://github.com/4d3m2/RideConnect/actions/runs/52726546539). PR head `9ea4100` and squash have the same tree. The connector returned 404, so verification used the CLI.
 
-Local `fix/phase-35-security` starts at that main. `2eae48e` carries over the unpublished docs. `4b4daa0` updates dependencies and token parsing. **Reviewed candidate `41b97f5`** includes all fixes, tests and rollout instructions. No candidate push, PR, hosted checks, merge or settings changes. Local master remains `a8d2773`.
+Local `fix/phase-35-security` starts at that main. `2eae48e` carries over the unpublished docs. `4b4daa0` updates dependencies and token parsing. **Reviewed candidate `41b97f5`** includes all fixes, tests and rollout instructions. The application is unchanged since that candidate. See [publication](#publication) for PR status. Local master remains `a8d2773`.
 
 [ASVS 5.0.0 matrix](phase-3.5-asvs.md) covers all 253 Level 1 and 2 IDs in the [official CSV](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv). There are 94 evidence rows, 76 inapplicable, 45 incompletely verified, 33 deployment checks and five known target gaps. These are dispositions, not a score. The production target is Level 2. Reviewed the integrated account surface and [Phase 3 evidence](phase-3.md#integration--2026-12-31). Prototype rides, deployed infrastructure, live providers, third-party internals and production data were outside scope.
 
@@ -54,4 +54,8 @@ Early runs exposed an empty test trust store, an obsolete mock, formatting, conc
 
 **Deployment gates** include [individual operator MFA and recovery](../../LOCAL_DEVELOPMENT.md#administrator-access), trust and revocation management, real role inheritance and network ACLs, UTC and synchronized clocks, edge TLS, HTTPS-only API access, forwarding, headers on errors and static assets, private origins, vault provisioning, backup protection, SMTP identity and delivery, redacted durable audit logs, alerting and incident drills. Benchmark password work under bounded ingress concurrency. Recheck SBOM and the outstanding advisory. Carry forward [V3/V4 constraints](phase-3.md#integration-and-recovery) and apply the [V5 rollout](adr/0007-privileged-access.md#compatibility-and-recovery). Keep old writers offline and roll forward.
 
-**Exit sign-off** remains pending. On 2026-12-31 the maintainer explicitly reserved the decision for their review of this evidence, the residual risks and any release blockers. No approval to publish, merge or change hosted settings is implied.
+## Publication
+
+On 2026-12-31 the maintainer reported reading the review documents at `0d0aa39`, raised no concerns and authorized a push and PR. This satisfies the evidence review in the [Phase 3.5 exit criteria](ROADMAP.md#phase-35--security-review) on the tested candidate. The remaining integration steps include full diff review, resolution of feedback, green checks and separate merge authorization. Reopen the review if new blockers emerge.
+
+`git ls-remote --heads origin` and `gh run list --branch main --limit 1` reconfirmed main at `1169d33` and successful CI. Commitlint passed for the PR title and incoming range. The normal push passed Spotless, ESLint and Prettier. `gh pr create` and `gh pr view fix/phase-35-security` confirmed [PR #14](https://github.com/4d3m2/RideConnect/pull/14) open against main at initial head `0d0aa39`. This documentation follow-up records publication. Verify checks against the latest head before integration. No merge or settings change.
