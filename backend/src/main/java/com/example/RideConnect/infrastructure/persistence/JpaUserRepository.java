@@ -8,6 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.PSQLState;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -37,6 +40,18 @@ public class JpaUserRepository implements UserRepository {
   }
 
   @Override
+  public boolean isRegistrationConflict(RuntimeException failure) {
+    // Flush and commit use different wrappers. Match V1 metadata, never error text or values.
+    if (!(NestedExceptionUtils.getMostSpecificCause(failure) instanceof PSQLException sql)
+        || !PSQLState.UNIQUE_VIOLATION.getState().equals(sql.getSQLState())) return false;
+    var error = sql.getServerErrorMessage();
+    return error != null
+        && "users".equals(error.getTable())
+        && ("idx_user_email".equals(error.getConstraint())
+            || "ukka6m8ghsr7vna1ti6lftwww8o".equals(error.getConstraint()));
+  }
+
+  @Override
   public void deleteById(UUID id) {
     springDataRepo.deleteById(id);
   }
@@ -63,6 +78,11 @@ public class JpaUserRepository implements UserRepository {
   }
 
   // Existence checks
+  @Override
+  public boolean hasAdminGrant(UUID id) {
+    return springDataRepo.hasAdminGrant(id);
+  }
+
   @Override
   public boolean existsByEmail(String email) {
     return springDataRepo.existsByEmail(email);

@@ -1,16 +1,22 @@
 package com.example.RideConnect;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.*;
 
 import com.example.RideConnect.api.exception.BadRequestException;
+import com.example.RideConnect.application.dto.request.RegisterRequestDto;
 import com.example.RideConnect.application.dto.request.ResetPasswordRequestDto;
 import com.example.RideConnect.application.service.AuthService;
 import com.example.RideConnect.helper.AuthTestFactory;
 import com.example.RideConnect.infrastructure.email.EmailService;
 import com.example.RideConnect.infrastructure.queue.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -36,6 +42,78 @@ class MailOutboxIT extends PostgresFixture {
 
   void advance() {
     database.update("update mail_outbox set available_at=now()");
+  }
+
+  @Test
+  void duplicateDetectedOnlyAtDatabaseCommit() throws Exception {
+    // Exercise a genuine commit failure separately from Hibernate's pre-commit flush.
+    database.execute(
+        "alter table users drop constraint idx_user_email, add constraint idx_user_email unique(email) deferrable initially deferred");
+    try {
+      concurrentDuplicateReturnsGenericResponseAndRollsBackLosingMail("email");
+    } finally {
+      database.execute(
+          "alter table users drop constraint idx_user_email, add constraint idx_user_email unique(email)");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"email", "cin"})
+  void concurrentDuplicateReturnsGenericResponseAndRollsBackLosingMail(String field)
+      throws Exception {
+    var first = AuthTestFactory.aRegisterRequest();
+    var second =
+        new RegisterRequestDto(
+            first.name(),
+            first.lastname(),
+            first.birthDate(),
+            first.sex(),
+            field.equals("cin") ? first.cin() : "87654321",
+            first.address(),
+            field.equals("email") ? first.email() : "second@example.invalid",
+            first.phone(),
+            first.password(),
+            first.photo());
+
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      var loser =
+          transaction.execute(
+              status -> {
+                auth.register(first);
+                // Flush the winner but keep it invisible to the second request's prechecks.
+                assertThat(accounts.findByEmail(first.email())).isPresent();
+                int pid = database.queryForObject("select pg_backend_pid()", Integer.class);
+                var pending = pool.submit(() -> auth.register(second));
+                await()
+                    .atMost(5, TimeUnit.SECONDS)
+                    .until(
+                        () ->
+                            Boolean.TRUE.equals(
+                                database.queryForObject(
+                                    "select exists(select from pg_stat_activity where ? = any(pg_blocking_pids(pid)))",
+                                    Boolean.class,
+                                    pid)));
+                return pending;
+              });
+      assertThat(loser.get(5, TimeUnit.SECONDS)).isEqualTo(auth.register(first));
+    }
+    assertThat(database.queryForObject("select count(*) from users", Integer.class)).isOne();
+    assertThat(database.queryForObject("select user_id from mail_outbox", java.util.UUID.class))
+        .isEqualTo(accounts.findByEmail(first.email()).orElseThrow().getId());
+  }
+
+  @Test
+  void unrelatedUniqueViolationStillFailsAndRollsBackRegistration() {
+    database.execute("create unique index test_unique_phone on users(phone)");
+    try {
+      persist(AuthTestFactory.aLocalUser());
+      assertThatThrownBy(() -> auth.register(AuthTestFactory.aRegisterRequest()))
+          .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+      assertThat(database.queryForObject("select count(*) from mail_outbox", Integer.class))
+          .isZero();
+    } finally {
+      database.execute("drop index test_unique_phone");
+    }
   }
 
   @Test

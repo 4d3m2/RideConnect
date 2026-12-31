@@ -202,11 +202,6 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleGenericException(
       Exception ex, HttpServletRequest request) {
 
-    /*
-     * The second argument 'ex' tells SLF4J to append the full stack trace.
-     * This is the ONLY place in the app where we log full stack traces —
-     * because these are genuinely unexpected failures.
-     */
     log.error("Unhandled request error type={}", ex.getClass().getSimpleName());
 
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

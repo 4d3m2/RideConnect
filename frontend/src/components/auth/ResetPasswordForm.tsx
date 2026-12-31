@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/lib/auth/hooks';
-import { validatePassword } from '@/lib/utils/validation';
+import { newPasswordSchema } from '@/lib/utils/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -18,12 +18,12 @@ import {
 } from '@/components/ui/form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
-import { AlertCircle, Check, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 
 // ----- Extended validation schema -----
 const extendedPasswordResetSchema = z
   .object({
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -58,21 +58,6 @@ export function PasswordResetForm({
       confirmPassword: '',
     },
   });
-
-  const password = useWatch({
-    control: form.control,
-    name: 'password',
-  });
-
-  const passwordRequirements = password
-    ? validatePassword(password).requirements
-    : {
-        minLength: false,
-        hasUppercase: false,
-        hasLowercase: false,
-        hasNumber: false,
-        hasSpecialChar: false,
-      };
 
   const onSubmit = async (data: PasswordResetFormData) => {
     try {
@@ -119,41 +104,10 @@ export function PasswordResetForm({
 
         {/* Password and confirmation with requirements */}
 
-        {/* Password requirements list */}
-        <div className="bg-muted/50 p-3 rounded-md space-y-2">
-          <p className="text-sm font-medium text-foreground/70">
-            Password requirements:
-          </p>
-          <ul className="space-y-1">
-            {[
-              { key: 'minLength', label: 'At least 8 characters' },
-              { key: 'hasUppercase', label: 'One uppercase letter (A-Z)' },
-              { key: 'hasLowercase', label: 'One lowercase letter (a-z)' },
-              { key: 'hasNumber', label: 'One number (0-9)' },
-              {
-                key: 'hasSpecialChar',
-                label: 'One special character (!@#$%^&*)',
-              },
-            ].map((req) => {
-              const isMet =
-                passwordRequirements[
-                  req.key as keyof typeof passwordRequirements
-                ];
-              return (
-                <li key={req.key} className="flex items-center gap-2 text-sm">
-                  {isMet ? (
-                    <Check className="h-4 w-4 text-green-600" />
-                  ) : (
-                    <X className="h-4 w-4 text-red-600" />
-                  )}
-                  <span className={isMet ? 'text-green-700' : 'text-red-700'}>
-                    {req.label}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Use 15 to 128 characters. Avoid the service name and single-character
+          repetitions.
+        </p>
 
         <div className="space-y-3">
           <FormField

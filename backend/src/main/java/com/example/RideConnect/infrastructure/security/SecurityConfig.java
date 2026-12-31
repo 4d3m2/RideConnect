@@ -142,13 +142,20 @@ public class SecurityConfig {
 
   @Bean
   public PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
-    /*
-     * Strength 10 (default) = ~100ms per hash on modern hardware.
-     * Use BCryptPasswordEncoder(12) for higher security requirements.
-     * This is the same bean injected into UserMapper for hashing
-     * passwords during user creation.
-     */
+    // Version the cost and format. Continue reading unprefixed Phase 3 hashes.
+    var current =
+        new org.springframework.security.crypto.password.Pbkdf2PasswordEncoder(
+            "",
+            16,
+            600000,
+            org.springframework.security.crypto.password.Pbkdf2PasswordEncoder
+                .SecretKeyFactoryAlgorithm.PBKDF2WithHmacSHA256);
+    String id = "pbkdf2-sha256-600k";
+    var encoder =
+        new org.springframework.security.crypto.password.DelegatingPasswordEncoder(
+            id, java.util.Map.of(id, current));
+    encoder.setDefaultPasswordEncoderForMatches(new BCryptPasswordEncoder());
+    return encoder;
   }
 
   // ═══════════════════════════════════════════════════════════════

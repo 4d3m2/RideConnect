@@ -359,7 +359,6 @@ class AuthServiceSecurityTest {
     void loginErrorsAreIdentical() {
       // Arrange — wrong email path
       when(userRepository.findByEmailForAuth("nobody@x.com")).thenReturn(Optional.empty());
-      when(passwordEncoder.matches(anyString(), anyString())).thenReturn(false);
 
       // Arrange — wrong password path
       User user = aLocalUser();

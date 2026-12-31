@@ -10,6 +10,9 @@ public interface UserRepository {
   // Write Operations
   User save(User user);
 
+  /** Recognize only email and CIN uniqueness failures after a registration rollback. */
+  boolean isRegistrationConflict(RuntimeException failure);
+
   void deleteById(
       UUID id); // This only exists for admin purge operations, we never hard delete instead (status
 
@@ -29,6 +32,8 @@ public interface UserRepository {
   Optional<User> findByCin(String cin);
 
   // Existence check
+  boolean hasAdminGrant(UUID id);
+
   boolean existsByEmail(String email);
 
   boolean existsByCin(String cin);

@@ -117,3 +117,65 @@ test('sign-in, rejected writes, concurrent restoration and logout', async ({
   await other.reload();
   await expect(other).toHaveURL(/\/login$/);
 });
+
+test('registration privacy and single-use password recovery', async ({
+  page,
+}) => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.goto('/register');
+    const submit = page.getByRole('button', { name: 'Create Account' });
+    await expect(submit).toBeEnabled();
+    for (const [label, value] of Object.entries({
+      'First Name': 'Sample',
+      'Last Name': 'Passenger',
+      'Birth Date': '1990-01-01',
+      CIN: '87654321',
+      Address: 'Sample',
+      Email: 'new@example.invalid',
+      'Phone Number': '12345678',
+      Password: 'synthetic phrase for registration',
+      'Confirm Password': 'synthetic phrase for registration',
+    }))
+      await page.getByLabel(label, { exact: true }).fill(value);
+    await submit.click();
+    await expect(page.getByText(/if registration is available/i)).toBeVisible();
+    if (process.env.BROWSER_CAPTURE && !attempt) {
+      await page.screenshot({
+        path: process.env.BROWSER_CAPTURE + '/registration.png',
+        fullPage: true,
+      });
+    }
+  }
+
+  for (const status of [200, 400]) {
+    await page.goto('/reset-password#token=synthetic-recovery');
+    const submit = page.getByRole('button', { name: 'Submit' });
+    await expect(submit).toBeEnabled();
+    for (const label of ['New Password', 'Confirm Password']) {
+      await page
+        .getByLabel(label, { exact: true })
+        .fill(
+          status === 200
+            ? 'updated synthetic passphrase'
+            : 'rejected second passphrase',
+        );
+    }
+    const result = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/v1/auth/reset-password') &&
+        response.request().method() === 'POST',
+    );
+    await submit.click();
+    expect((await result).status()).toBe(status);
+    if (status === 200) {
+      await expect(
+        page.getByText(/password has been reset successfully/i),
+      ).toBeVisible();
+      if (process.env.BROWSER_CAPTURE)
+        await page.screenshot({
+          path: process.env.BROWSER_CAPTURE + '/recovery.png',
+        });
+    }
+    await page.goto('/login');
+  }
+});

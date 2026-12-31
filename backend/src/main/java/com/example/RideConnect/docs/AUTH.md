@@ -42,8 +42,8 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 
 `AuthService.register(RegisterRequestDto)` performs:
 
-1. Duplicate email check
-2. Duplicate CIN check
+1. Encode the password
+2. Return the same 200 response without creating a user or scheduling mail on duplicate email or CIN
 3. Build `User` domain entity with:
    - `authProvider = LOCAL` with passenger access only
    - `status = PENDING`
@@ -54,7 +54,7 @@ All auth endpoints are rooted at `POST /api/v1/auth`.
 7. Hash the token and store it on the user
 8. Enqueue verification mail for the worker
 
-The registration response is a generic success message, not tokens.
+Registration returns a generic message. New registration, reset and change passwords require 15–128 Unicode code points, excluding blank values, single-character repetitions and the service names `RideConnect` and `Ride Connect` in any case. No character classes are required. Login retains compatibility with existing credentials. Use a unique passphrase. The UI and API must ship together.
 
 ### Email Verification
 
@@ -73,8 +73,8 @@ This flow prevents leaking verification state and does not reveal whether the to
 `AuthService.login(LoginRequestDto)` performs:
 
 1. Loads user by email using `UserRepository.findByEmailForAuth`
-2. If user is missing, performs a dummy BCrypt password check to prevent timing attacks and throws a generic unauthorized error
-3. Guards against OAuth2 users attempting password login
+2. Exclude OAuth accounts from credential authentication
+3. Spend a password encoding operation on missing and OAuth accounts and return the same 401 as for wrong credentials
 4. Verifies the password with `PasswordEncoder`
 5. Checks that the user is `ACTIVE` and `verified`
 6. Issues an access token and refresh token pair
@@ -105,7 +105,7 @@ The token pair uses separate signing secrets for access and refresh tokens.
 5. If the hash does not match, revoke all sessions
 6. Revoke the old refresh token row
 7. Issue a new access token and refresh token
-8. Persist the new refresh token row
+8. Persist the successor with the original database expiry. Require sign-in at that deadline even if a newer JWT or cookie has time left.
 
 This provides defense in depth: holder-of-token proof plus server-side state and reuse detection.
 
@@ -120,7 +120,7 @@ This provides defense in depth: holder-of-token proof plus server-side state and
 `ChangePasswordRequestDto` demands:
 
 - `currentPassword`
-- `newPassword` with a strong password pattern
+- `newPassword` following the registration policy
 
 This follows the best practice of requiring the current password for sensitive account changes.
 
@@ -131,7 +131,7 @@ This follows the best practice of requiring the current password for sensitive a
 `/request-reset` accepts JSON `{"email":"user@example.invalid"}`. `AuthService.requestPasswordReset`:
 
 - Looks up the user by email
-- If the user is OAuth2-backed, silently skips sending a reset email
+- Skip inactive, provider and currently granted administrator accounts silently. Redemption checks these conditions again. Revoke before administrator recovery.
 - Otherwise, generates a reset token, hashes it, stores it in `PasswordResetToken`
 - Sends a password reset email asynchronously via `EmailService`
 
@@ -205,7 +205,7 @@ The filter intentionally writes 401 responses itself because it runs outside MVC
   - `/login/oauth2/**`
 - `JwtAuthFilter` inserted before `UsernamePasswordAuthenticationFilter`
 - A `DaoAuthenticationProvider` wired to `UserDetailsServiceImpl`
-- `BCryptPasswordEncoder` for password hashing
+- Spring PBKDF2 for new passwords and bcrypt verification for legacy hashes
 - Custom JSON error bodies for unauthenticated and forbidden responses
 
 ## OAuth2 Flow
@@ -259,7 +259,7 @@ Important auth fields:
 - `providerId`: external provider ID for OAuth2 users
 - `verified`: whether the user completed email verification
 - `status`: `ACTIVE`, `PENDING`, `SUSPENDED`, `DELETED`
-- Internal roles track passenger and driver access. Only a separate operator grant allows administration.
+- Internal roles track passenger and driver access. Administration also requires a current operator grant and the matching client certificate.
 - `verificationTokenHash`, `verificationTokenExpiry`: used for email verification
 - `password`: nullable for OAuth2 accounts
 
@@ -389,6 +389,6 @@ Forwarded scheme and host are ignored. Only set `APP_TRUSTED_PROXY` to an exact 
 
 ## Authentication throttling
 
-Each endpoint counts requests per [client IP](#browser-writes-and-proxies) in a fixed Redis window from the first attempt, including malformed forms that pass the browser filter. Password login allows 5 per 300 seconds, registration 12 per hour, reset requests 10 per hour, verification and reset submissions each 10 per 300 seconds. Reset requests also allow 3 per trimmed lowercase email per hour. The address now travels in a JSON body. Digesting identifiers keeps literal addresses out of keys and logs. These digests are still guessable, so restrict Redis access.
+Each endpoint counts requests per [client IP](#browser-writes-and-proxies) in a fixed Redis window from the first attempt, including malformed forms that pass the browser filter. Password login allows 5 per 300 seconds, registration 12 per hour, reset requests 10 per hour, verification and reset submissions each 10 per 300 seconds. Login additionally allows 10 attempts per normalized email per 300 seconds. Password change allows 5 per account per 300 seconds. Reset requests also allow 3 per trimmed lowercase email per hour. The address now travels in a JSON body. Digesting identifiers keeps literal addresses out of keys and logs. These digests are still guessable, so restrict Redis access.
 
 An excess returns 429 and Retry-After in seconds. Counter failures return 503 with a five-second retry suggestion before authentication changes. Redis command timeout is two seconds. Restore the service and its scripting permissions, then retry. Lost keys restart budgets. Existing session refresh and logout use PostgreSQL independently. Shared networks can share a budget and distributed clients can evade per-IP limits. Review ingress controls before release.

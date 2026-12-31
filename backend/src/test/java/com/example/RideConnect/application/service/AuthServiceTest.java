@@ -30,13 +30,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionOperations;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AuthService")
 class AuthServiceTest {
 
+  @Spy private TransactionOperations transactions = TransactionOperations.withoutTransaction();
   @Mock private UserRepository userRepository;
   @Mock private RefreshTokenRepository refreshTokenRepository;
   @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
@@ -90,38 +93,29 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("should throw BadRequestException when email already registered")
-    void shouldThrowWhenEmailExists() {
-      // Arrange
+    void shouldKeepExistingEmailPrivate() {
       RegisterRequestDto request = aRegisterRequest();
       when(userRepository.existsByEmail(request.email())).thenReturn(true);
-
-      // Act + Assert
-      assertThatThrownBy(() -> authService.register(request))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining("Email already registered")
-          .hasMessageNotContaining(request.email());
-
-      // Fail fast — CIN check should never run
-      verify(userRepository, never()).existsByCin(any());
+      assertThat(authService.register(request))
+          .isEqualTo(
+              MessageResponseDto.of(
+                  com.example.RideConnect.common.logging.ErrorMessages.AUTH
+                      .REGISTRATION_SUCCESS()));
+      verify(passwordEncoder).encode(request.password());
       verify(userRepository, never()).save(any());
       verify(emailQueuePort, never()).enqueue(any(), any());
     }
 
     @Test
-    @DisplayName("should throw BadRequestException when CIN already registered")
-    void shouldThrowWhenCinExists() {
-      // Arrange
+    void shouldKeepExistingCinPrivate() {
       RegisterRequestDto request = aRegisterRequest();
-      when(userRepository.existsByEmail(request.email())).thenReturn(false);
       when(userRepository.existsByCin(request.cin())).thenReturn(true);
-
-      // Act + Assert
-      assertThatThrownBy(() -> authService.register(request))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining("CIN already registered")
-          .hasMessageNotContaining(request.cin());
-
+      assertThat(authService.register(request))
+          .isEqualTo(
+              MessageResponseDto.of(
+                  com.example.RideConnect.common.logging.ErrorMessages.AUTH
+                      .REGISTRATION_SUCCESS()));
+      verify(passwordEncoder).encode(request.password());
       verify(userRepository, never()).save(any());
       verify(emailQueuePort, never()).enqueue(any(), any());
     }
@@ -278,16 +272,6 @@ class AuthServiceTest {
       LoginRequestDto request = aLoginRequestWith("nobody@example.com", "password");
 
       when(userRepository.findByEmailForAuth(request.email())).thenReturn(Optional.empty());
-      when(passwordEncoder.matches(anyString(), anyString())).thenReturn(false);
-      /*
-       * WHY mock passwordEncoder here?
-       * performDummyPasswordCheck() runs when user is not found.
-       * It calls passwordEncoder.matches() with a dummy hash.
-       * Without this mock, Mockito would use the default (false)
-       * but we want to explicitly verify the call was made —
-       * it proves timing normalization is executing.
-       */
-
       // Act + Assert
       assertThatThrownBy(() -> authService.login(request))
           .isInstanceOf(UnauthorizedException.class)
@@ -299,7 +283,7 @@ class AuthServiceTest {
        * response time reveals whether the email exists.
        * Absence of this verify() = silent security regression.
        */
-      verify(passwordEncoder).matches(anyString(), anyString());
+      verify(passwordEncoder).encode("unused");
     }
 
     @Test
@@ -341,27 +325,16 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("should throw BadRequestException when OAuth2 user tries credential login")
-    void shouldThrowWhenOAuth2UserTriesCredentialLogin() {
-      // Arrange
+    void credentialLoginDoesNotDiscloseProvider() {
       User oauthUser = anOAuth2User();
       when(userRepository.findByEmailForAuth(oauthUser.getEmail()))
           .thenReturn(Optional.of(oauthUser));
-
-      // Act + Assert
       assertThatThrownBy(
               () -> authService.login(aLoginRequestWith(oauthUser.getEmail(), "anyP@ss1")))
-          .isInstanceOf(BadRequestException.class)
-          .hasMessageContaining("GOOGLE");
-      /*
-       * The error message names the provider.
-       * This is intentional — user already knows their email
-       * is registered (they registered with Google).
-       * Not an enumeration risk — helpful UX instead.
-       */
-
-      // Timing check: dummy password should NOT run for OAuth2 conflict
-      // (we detect provider BEFORE password check)
+          .isInstanceOf(UnauthorizedException.class)
+          .hasMessage(
+              com.example.RideConnect.common.logging.ErrorMessages.AUTH.INVALID_CREDENTIALS());
+      verify(passwordEncoder).encode("unused");
       verify(passwordEncoder, never()).matches(anyString(), isNull());
       // No tokens issued
       verify(refreshTokenRepository, never()).save(any());
@@ -393,7 +366,6 @@ class AuthServiceTest {
       when(jwtService.generateAccessToken(eq(user), anyString())).thenReturn(RAW_ACCESS_TOKEN);
       when(jwtService.generateRefreshToken(eq(LOCAL_USER_ID), anyString()))
           .thenReturn(RAW_REFRESH_TOKEN);
-      when(jwtService.calculateRefreshTokenExpiry()).thenReturn(LocalDateTime.now().plusDays(7));
       when(refreshTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       // Act

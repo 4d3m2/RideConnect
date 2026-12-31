@@ -23,10 +23,13 @@ class RuntimeSettings {
               "spring.mail.password")) {
         requireSetting(environment, key);
       }
+      String access = environment.getRequiredProperty("app.jwt.access-secret");
+      String refresh = environment.getRequiredProperty("app.jwt.refresh-secret");
+      if (access.length() < 32 || refresh.length() < 32 || access.equals(refresh))
+        throw new IllegalStateException(
+            "Configure distinct JWT keys with at least 32 characters each");
       String mailKey = environment.getRequiredProperty("app.mail-key");
-      if (mailKey.length() < 32
-          || mailKey.equals(environment.getProperty("app.jwt.access-secret"))
-          || mailKey.equals(environment.getProperty("app.jwt.refresh-secret"))) {
+      if (mailKey.length() < 32 || mailKey.equals(access) || mailKey.equals(refresh)) {
         throw new IllegalStateException(
             "Configure an independent mail key with at least 32 characters");
       }

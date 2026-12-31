@@ -27,6 +27,29 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class InfrastructureIT extends PostgresFixture {
+  private static TestTls tls;
+
+  @org.springframework.test.context.DynamicPropertySource
+  static void certificateSettings(
+      org.springframework.test.context.DynamicPropertyRegistry properties) throws Exception {
+    tls = new TestTls();
+    tls.configure(properties);
+  }
+
+  private User enrolled;
+
+  @Override
+  int changeAccess(User user, String action) throws Exception {
+    int status = changeAccess(user, action, tls.fingerprint(), postgres.getUsername());
+    if (status == 0) enrolled = action.equals("GRANT") ? user : null;
+    return status;
+  }
+
+  @org.junit.jupiter.api.AfterEach
+  void retireTestCertificate() throws Exception {
+    if (enrolled != null) assertThat(changeAccess(enrolled, "REVOKE")).isZero();
+  }
+
   @Test
   void migratesEmptyDatabaseBeforeHibernateValidation(@Autowired Flyway flyway) {
     flyway.validate();
@@ -36,7 +59,8 @@ class InfrastructureIT extends PostgresFixture {
             "V1__initial_schema.sql",
             "V2__admin_grants.sql",
             "V3__session_lifecycle.sql",
-            "V4__mail_outbox.sql");
+            "V4__mail_outbox.sql",
+            "V5__privileged_access.sql");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
@@ -138,9 +162,9 @@ class InfrastructureIT extends PostgresFixture {
                 Boolean.class,
                 admin.getId()))
         .isTrue();
-    try (var client = HttpClient.newHttpClient()) {
+    try (var client = HttpClient.newBuilder().sslContext(tls.context(true)).build()) {
       var oldRequest =
-          HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/users"))
+          HttpRequest.newBuilder(URI.create("https://127.0.0.1:" + port + "/api/v1/users"))
               .header("Authorization", "Bearer " + oldToken)
               .build();
       assertThat(client.send(oldRequest, HttpResponse.BodyHandlers.discarding()).statusCode())
@@ -179,29 +203,100 @@ class InfrastructureIT extends PostgresFixture {
   }
 
   @Test
-  void restrictedWebRoleCanReadButCannotGrantOrRevoke(@Autowired TransactionTemplate tx) {
-    database.execute("create role web_test nologin");
-    database.execute("grant select on admin_grants to web_test");
-    for (String sql :
-        new String[] {
-          "insert into admin_grants(user_id) values (gen_random_uuid())",
-          "update admin_grants set revoked_at = now()",
-          "delete from admin_grants"
-        }) {
-      org.assertj.core.api.Assertions.assertThatThrownBy(
-              () ->
-                  tx.executeWithoutResult(
-                      status -> {
-                        database.execute("set local role web_test");
-                        assertThat(
-                                database.queryForObject(
-                                    "select count(*) from admin_grants", Integer.class))
-                            .isNotNegative();
-                        database.execute(sql);
-                      }))
-          .hasRootCauseInstanceOf(java.sql.SQLException.class)
-          .hasStackTraceContaining("permission denied for table admin_grants");
+  void grantsRequireAnIndependentlyEnrolledCertificate() throws Exception {
+    var admin = operatorApprovedAdmin();
+    var target = persist(UserTestFactory.aPassenger());
+    try (var client = HttpClient.newBuilder().sslContext(tls.context(false)).build()) {
+      request(client, admin, "GET", "/users", null, 403);
+      request(client, admin, "DELETE", "/users/" + target.getId(), null, 403);
     }
+    assertThat(accounts.findById(target.getId()).orElseThrow().isActive()).isTrue();
+    request(admin, "GET", "/users", null, 200);
+    assertThat(changeAccess(admin, "REVOKE")).isZero();
+    assertThat(changeAccess(admin, "GRANT", "invalid", postgres.getUsername())).isNotZero();
+    assertThat(changeAccess(admin, "GRANT", "a".repeat(64), postgres.getUsername())).isZero();
+    request(admin, "GET", "/users", null, 403);
+  }
+
+  @Test
+  void separateWebAndOperatorLoginsHaveOnlyTheirAssignedRights() throws Exception {
+    var user = persist(UserTestFactory.aPassenger());
+    database.execute("create role web_test login");
+    database.execute("create role operator_test login");
+    postgres.copyFileToContainer(
+        org.testcontainers.utility.MountableFile.forHostPath(
+            "../scripts/admin/database-access.sql"),
+        "/tmp/permissions.sql");
+    assertThat(
+            postgres
+                .execInContainer(
+                    "psql",
+                    "-X",
+                    "-U",
+                    postgres.getUsername(),
+                    "-d",
+                    postgres.getDatabaseName(),
+                    "-v",
+                    "web=web_test",
+                    "-v",
+                    "operator=operator_test",
+                    "-f",
+                    "/tmp/permissions.sql")
+                .getExitCode())
+        .isZero();
+    String pin = tls.fingerprint();
+    assertThat(changeAccess(user, "GRANT", pin, "web_test")).isNotZero();
+    assertThat(changeAccess(user, "GRANT", pin, "operator_test")).isZero();
+    assertThat(changeAccess(user, "REVOKE", pin, "web_test")).isNotZero();
+    assertThat(changeAccess(user, "REVOKE", pin, "operator_test")).isZero();
+    assertThat(
+            database.queryForObject(
+                "select granted_by = 'operator_test' and revoked_by = 'operator_test' from admin_grants where user_id=?",
+                Boolean.class,
+                user.getId()))
+        .isTrue();
+    for (String role : java.util.List.of("web_test", "operator_test")) {
+      for (String sql :
+          java.util.List.of(
+              "insert into admin_grants(user_id) values(gen_random_uuid())",
+              "update admin_grants set revoked_at=now()",
+              "delete from admin_grants",
+              "create table public.unauthorized(id int)",
+              "alter table users add unauthorized int",
+              "select * from flyway_schema_history")) {
+        var denied =
+            postgres.execInContainer(
+                "psql", "-X", "-U", role, "-d", postgres.getDatabaseName(), "-c", sql);
+        assertThat(denied.getExitCode()).isNotZero();
+        assertThat(denied.getStderr()).containsAnyOf("permission denied", "must be owner");
+      }
+    }
+    assertThat(
+            postgres
+                .execInContainer(
+                    "psql",
+                    "-X",
+                    "-U",
+                    "operator_test",
+                    "-d",
+                    postgres.getDatabaseName(),
+                    "-c",
+                    "select password from users")
+                .getStderr())
+        .contains("permission denied");
+    assertThat(
+            postgres
+                .execInContainer(
+                    "psql",
+                    "-X",
+                    "-U",
+                    "web_test",
+                    "-d",
+                    postgres.getDatabaseName(),
+                    "-c",
+                    "select count(*) from admin_grants")
+                .getExitCode())
+        .isZero();
   }
 
   private User operatorApprovedAdmin() throws Exception {
@@ -221,7 +316,8 @@ class InfrastructureIT extends PostgresFixture {
     accounts.save(account);
 
     var cookies = new CookieManager();
-    try (var browser = HttpClient.newBuilder().cookieHandler(cookies).build()) {
+    try (var browser =
+        HttpClient.newBuilder().sslContext(tls.context(false)).cookieHandler(cookies).build()) {
       var credentials =
           json.createObjectNode().put("email", account.getEmail()).put("password", dto.password());
       var login = request(browser, null, "POST", "/auth/login", credentials, 200);
@@ -350,7 +446,7 @@ class InfrastructureIT extends PostgresFixture {
 
   private JsonNode request(User caller, String method, String path, JsonNode body, int status)
       throws Exception {
-    try (var client = HttpClient.newHttpClient()) {
+    try (var client = HttpClient.newBuilder().sslContext(tls.context(true)).build()) {
       return request(client, caller, method, path, body, status);
     }
   }
@@ -359,7 +455,7 @@ class InfrastructureIT extends PostgresFixture {
       HttpClient client, User caller, String method, String path, JsonNode body, int status)
       throws Exception {
     var builder =
-        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1" + path))
+        HttpRequest.newBuilder(URI.create("https://127.0.0.1:" + port + "/api/v1" + path))
             .timeout(Duration.ofSeconds(10))
             .header("Content-Type", "application/json")
             .header("Origin", "http://localhost:3000")
@@ -438,9 +534,14 @@ class InfrastructureIT extends PostgresFixture {
           jwt.hashToken("upgrade" + i),
           UUID.randomUUID().toString(),
           id);
+    sql.update("insert into admin_grants(user_id) values (?)", id);
     var latest = Flyway.configure().dataSource(legacy).load();
     latest.migrate();
     latest.validate();
+    assertThat(
+            sql.queryForObject(
+                "select count(*) from admin_grants where revoked_at is null", Integer.class))
+        .isZero();
     assertThat(
             sql.queryForObject(
                 "select count(distinct family_id) from refresh_tokens where not revoked",

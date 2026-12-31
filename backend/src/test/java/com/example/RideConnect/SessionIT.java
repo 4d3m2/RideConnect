@@ -63,6 +63,21 @@ class SessionIT extends PostgresFixture {
   }
 
   @Test
+  void rotationKeepsTheOriginalDeadline() {
+    var rotated = auth.refresh(original.refreshToken());
+    assertThat(
+            database.queryForObject(
+                "select count(distinct expires_at) from refresh_tokens where user_id=?",
+                Integer.class,
+                user.getId()))
+        .isOne();
+    database.update(
+        "update refresh_tokens set expires_at=localtimestamp - interval '1 second' where user_id=?",
+        user.getId());
+    rejected(rotated);
+  }
+
+  @Test
   void rotationAndReplayRevokeEvenAfterRejection() {
     var other = login(PASSWORD);
     var next = auth.refresh(original.refreshToken());
@@ -177,6 +192,38 @@ class SessionIT extends PostgresFixture {
           .isEqualTo(2);
       active(0);
     }
+  }
+
+  @Test
+  void administratorRecoveryRequiresRevocation() throws Exception {
+    assertThat(changeAccess(user, "GRANT")).isZero();
+    var generic = auth.requestPasswordReset(user.getEmail());
+    assertThat(
+            database.queryForObject(
+                "select count(*) from password_reset_tokens where user_id=?",
+                Integer.class,
+                user.getId()))
+        .isZero();
+    database.update(
+        """
+      insert into password_reset_tokens(id,created_at,expires_at,token_hash,used,user_id)
+      values(gen_random_uuid(),localtimestamp,localtimestamp + interval '5 minutes',?,false,?)
+      """,
+        jwt.hashToken("synthetic-unusable"),
+        user.getId());
+    assertThatThrownBy(
+            () ->
+                auth.resetPassword(new ResetPasswordRequestDto("synthetic-unusable", NEW_PASSWORD)))
+        .isInstanceOf(BadRequestException.class);
+    login(PASSWORD);
+    assertThat(changeAccess(user, "REVOKE")).isZero();
+    assertThat(auth.requestPasswordReset(user.getEmail())).isEqualTo(generic);
+    assertThat(
+            database.queryForObject(
+                "select count(*) from password_reset_tokens where user_id=? and not used",
+                Integer.class,
+                user.getId()))
+        .isOne();
   }
 
   @ParameterizedTest

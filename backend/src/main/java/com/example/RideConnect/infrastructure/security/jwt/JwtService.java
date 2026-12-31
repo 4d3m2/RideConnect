@@ -169,15 +169,29 @@ public class JwtService {
    * up naturally — callers decide how to handle each type.
    */
   private Claims parseClaims(String token, SecretKey key) {
-    return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
-    /*
-     * parseSignedClaims() does everything:
-     *   1. Parse header + payload + signature
-     *   2. Verify signature using the provided key
-     *   3. Verify expiration (exp claim)
-     *   4. Return Claims if all checks pass
-     *   5. Throw specific JwtException subclass on any failure
-     */
+    // Accept only the compact signed format we issue. Never process JWE or compression.
+    if (token == null || token.length() > 2048 || token.chars().filter(c -> c == '.').count() != 2)
+      throw new MalformedJwtException("Expected compact signed token");
+    var claims =
+        Jwts.parser()
+            .verifyWith(key)
+            .sig()
+            .clear()
+            .add(Jwts.SIG.HS256)
+            .add(Jwts.SIG.HS384)
+            .add(Jwts.SIG.HS512)
+            .and()
+            .zip()
+            .clear()
+            .and()
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
+    if (claims.getExpiration() == null
+        || claims.getSubject() == null
+        || claims.get("tokenId") == null)
+      throw new MalformedJwtException("Required claims missing");
+    return claims;
   }
 
   private TokenClaims extractClaims(Claims claims) {

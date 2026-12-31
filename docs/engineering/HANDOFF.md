@@ -1,13 +1,9 @@
-# Current handoff · Phase 3 account integrity
+# Current handoff · Phase 3.5 integration pending
 
-**2026-12-30.** Read [AGENTS.md](../../AGENTS.md), [contribution rules](../../CONTRIBUTING.md), [Phase 3 evidence](phase-3.md) and the [roadmap](ROADMAP.md#phase-3--account-integrity-and-architecture).
+**2026-12-31.** [PR #14](https://github.com/4d3m2/RideConnect/pull/14) is open from `fix/phase-35-security` to main `1169d33`. The maintainer reviewed the [security evidence and risks](phase-3.5.md) and authorized publication. Phase 3.5 exit criteria are satisfied on the tested candidate `41b97f5`. The published head `d2ab5c6` passed hosted checks. The [registration race fix](phase-3.5.md#registration-follow-up) is local and awaiting review and publication approval. No merge or hosted settings change was authorized.
 
-A1 and the planning update are integrated. [PR #11](https://github.com/4d3m2/RideConnect/pull/11) was squash merged as `5587e8f` and [main CI passed](https://github.com/4d3m2/RideConnect/actions/runs/52524953869). Preserve master at `a8d2773`. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement).
-
-A2–A5 are published on `fix/session-rotation` from that main in [PR #13](https://github.com/4d3m2/RideConnect/pull/13). It supersedes closed, unmerged #12. Review the six implementation commits in order from A2.1 (`b2c6142`). Check the latest revision with `gh pr checks 13` and resolve feedback before requesting merge approval.
-
-Review the [test results and rollout](phase-3.md#a5--2026-12-29), including V3/V4, the independent mail key, coordinated API and client changes, and inherited dependency findings. Release checks remain open. Phase 3.5 has not started.
+Review the local follow-up, verify CI again after any approved push, review the full diff and [V5 rollout](adr/0007-privileged-access.md), and resolve any feedback under the [manual safeguards](phase-2.md#c5-and-manual-enforcement). Recheck main and its push CI after any separately approved integration. Preserve local master `a8d2773` and `docs/phase-3-integration` at `86d3d51`. Carry forward the [production backlog](ROADMAP.md#phase-35--security-review).
 
 ## Resume prompt
 
-> Resume RideConnect Phase 3 integration only. Read AGENTS.md, HANDOFF.md, CONTRIBUTING.md, phase-3.md and the Phase 3 roadmap. Verify PR #13, its latest checks and main. Preserve master at a8d2773. Review A2–A5 in order. Use disposable infrastructure and synthetic data, no private settings or real email. Ask before publishing further changes, merging or changing hosted settings. Keep the records current. Stop before a separate Phase 3.5 session, required before Phase 4.
+> Resume RideConnect Phase 3.5 integration only. Read AGENTS.md, HANDOFF.md, CONTRIBUTING.md and phase-3.5.md. Review the local registration race fix against PR #14 at d2ab5c6. Check its latest head and CI against main. I reviewed the evidence and authorized publication only. Preserve master at a8d2773. Ask before merging, further publication or hosted changes. Stop before Phase 4.

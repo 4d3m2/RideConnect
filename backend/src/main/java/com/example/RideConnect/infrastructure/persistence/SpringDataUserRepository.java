@@ -47,6 +47,11 @@ interface SpringDataUserRepository extends JpaRepository<User, UUID> {
 
   Optional<User> findByCin(String cin);
 
+  @Query(
+      value = "select exists(select 1 from admin_grants where user_id=:id and revoked_at is null)",
+      nativeQuery = true)
+  boolean hasAdminGrant(@Param("id") UUID id);
+
   boolean existsByEmail(String email);
 
   boolean existsByCin(String cin);

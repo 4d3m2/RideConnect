@@ -53,6 +53,39 @@ class RateLimitIT extends HttpFixture {
   }
 
   @Test
+  void distributedLoginAndPasswordChangesHaveIndependentAccountLimits() throws Exception {
+    var fixture = AuthTestFactory.aLocalUser();
+    String password = "synthetic user phrase";
+    fixture.setPassword(passwords.encode(password));
+    var user = persist(fixture);
+    var credentials =
+        json.createObjectNode().put("email", user.getEmail()).put("password", password);
+    var login =
+        send(
+            valid(post("auth/login", credentials.toString()))
+                .header("X-Forwarded-For", "192.0.2.100"),
+            200);
+    var cookie = String.join("; ", cookies(login, false));
+    for (int i = 1; i <= 10; i++) {
+      credentials.put("email", user.getEmail().toUpperCase(java.util.Locale.ROOT));
+      send(
+          valid(post("auth/login", credentials.toString()))
+              .header("X-Forwarded-For", "192.0.2." + i),
+          i == 10 ? 429 : 401);
+    }
+    var change = json.createObjectNode().put("newPassword", "different sample phrase");
+    for (int i = 1; i <= 6; i++) {
+      change.put("currentPassword", i == 6 ? password : "incorrect");
+      send(
+          valid(post("auth/change-password", change.toString())).header("Cookie", cookie),
+          i == 6 ? 429 : 400);
+    }
+    assertThat(accounts.findById(user.getId()).orElseThrow().getPassword())
+        .isEqualTo(user.getPassword());
+    send(request("users/me").header("Cookie", cookie), 200);
+  }
+
+  @Test
   void redisInterruptionFailsClosedAndResumes() throws Exception {
     var dto = AuthTestFactory.aRegisterRequest();
     var registration = json.writeValueAsString(dto);

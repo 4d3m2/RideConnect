@@ -60,6 +60,8 @@ spring:
           starttls:
             enable: true
             required: true
+          ssl:
+            checkserveridentity: true
           connectiontimeout: 10000
           timeout: 10000
           writetimeout: 10000
@@ -67,7 +69,7 @@ spring:
 logging:
   level:
     root: INFO
-    com.example.RideConnect: DEBUG
+    com.example.RideConnect: INFO
     org.springframework.security: INFO
     org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer: ERROR
 

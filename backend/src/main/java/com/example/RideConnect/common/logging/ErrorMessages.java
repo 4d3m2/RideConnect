@@ -177,7 +177,7 @@ public class ErrorMessages {
     }
 
     public static String REGISTRATION_SUCCESS() {
-      return "Registration successful. Please check your email to verify your account.";
+      return "If registration is available, check your email to verify your account.";
     }
 
     public static String EMAIL_VERIFIED_SUCCESS() {

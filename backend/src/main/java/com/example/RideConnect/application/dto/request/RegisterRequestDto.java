@@ -16,15 +16,14 @@ public record RegisterRequestDto(
         @Pattern(regexp = "^[0-9]{8}$", message = "CIN must be exactly 8 digits")
         String cin,
     @Size(max = 255) String address,
-    @NotBlank(message = "Email is required") @Email(message = "Email must be a valid format")
+    @NotBlank(message = "Email is required")
+        @Email(message = "Email must be a valid format")
+        @jakarta.validation.constraints.Size(max = 254)
         String email,
     @NotBlank(message = "Phone is required") @Pattern(regexp = "^[+]?[0-9\\s\\-]{8,20}$")
         String phone,
     @NotBlank(message = "Password is required")
-        @Size(min = 8, message = "Password must be at least 8 characters")
-        @Pattern(
-            regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).*$",
-            message = "Password must contain uppercase, lowercase, and a digit")
+        @com.example.RideConnect.common.validation.ValidPassword
         String password,
     @Size(max = 500) String photo)
     implements AccountWrite {}

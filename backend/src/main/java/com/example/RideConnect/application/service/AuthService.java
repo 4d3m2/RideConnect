@@ -17,7 +17,6 @@ import com.example.RideConnect.domain.enums.AuthProvider;
 import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
 import com.example.RideConnect.infrastructure.email.EmailJobType;
-import com.example.RideConnect.infrastructure.security.jwt.JwtProperties;
 import com.example.RideConnect.infrastructure.security.jwt.JwtService;
 import com.example.RideConnect.infrastructure.security.jwt.TokenClaims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -30,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * AuthService — orchestrates all authentication use cases.
@@ -46,13 +46,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AuthService {
 
+  private final TransactionOperations transactions;
   private final UserRepository userRepository;
   private final RefreshTokenRepository refreshTokenRepository;
   private final JwtService jwtService;
-  private final JwtProperties jwtProperties;
   private final PasswordEncoder passwordEncoder;
   private final EmailQueuePort emailQueuePort;
   private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -70,29 +69,25 @@ public class AuthService {
   // REGISTER
   // ═══════════════════════════════════════════════════════════════
 
-  /**
-   * Registers a new user via credential (email + password) flow.
-   *
-   * <p>Flow: 1. Duplicate email check (fail fast, before any expensive work) 2. Duplicate CIN check
-   * 3. Map DTO → domain entity (password hashed in mapper) - authProvider = LOCAL (mapper default)
-   * - status = PENDING (mapper default) - verified = false (mapper default) 4. Domain validation
-   * (role-specific rules) 5. Save user to DB 6. Generate verification token + hash it + store on
-   * user 7. Send verification email (@Async — does not block this thread) 8. Return success message
-   * — NOT tokens
-   */
-  @Transactional
   public MessageResponseDto register(RegisterRequestDto dto) {
-    // ── Duplicate checks ───────────────────────────────────────
-    if (userRepository.existsByEmail(dto.email())) {
-      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_EMAIL());
+    // A concurrent insert can win after the prechecks, even at commit-time flush.
+    UUID created;
+    try {
+      created = transactions.execute(status -> registerInTransaction(dto));
+    } catch (RuntimeException failure) {
+      if (!userRepository.isRegistrationConflict(failure)) throw failure;
+      created = null;
     }
+    if (created != null) log.info(LogMessages.AUTH.REGISTER_SUCCESS(created));
+    return MessageResponseDto.of(ErrorMessages.AUTH.REGISTRATION_SUCCESS());
+  }
 
-    if (userRepository.existsByCin(dto.cin())) {
-      throw new BadRequestException(ErrorMessages.VALIDATION.DUPLICATE_CIN());
-    }
-
-    // ── Build domain entity ────────────────────────────────────
+  private UUID registerInTransaction(RegisterRequestDto dto) {
+    // Apply the same password cost and public response to duplicate identifiers.
     User user = buildUserFromRegistration(dto);
+    if (userRepository.existsByEmail(dto.email()) || userRepository.existsByCin(dto.cin())) {
+      return null;
+    }
 
     // ── Domain validation ──────────────────────────────────────
     try {
@@ -104,14 +99,13 @@ public class AuthService {
 
     // ── Persist ────────────────────────────────────────────────
     User savedUser = userRepository.save(user);
-    log.info(LogMessages.AUTH.REGISTER_SUCCESS(savedUser.getId()));
 
     // ── Verification token ─────────────────────────────────────
     String proof = emailQueuePort.enqueue(savedUser.getId(), EmailJobType.VERIFICATION);
     savedUser.applyVerificationToken(
         jwtService.hashToken(proof), LocalDateTime.now().plusHours(24));
     userRepository.save(savedUser);
-    return MessageResponseDto.of(ErrorMessages.AUTH.REGISTRATION_SUCCESS());
+    return savedUser.getId();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -129,7 +123,6 @@ public class AuthService {
    */
   @Transactional
   public MessageResponseDto verifyEmail(String rawToken) {
-    log.info(LogMessages.AUTH.VERIFICATION_TOKEN_INVALID()); // log attempt
 
     String tokenHash = jwtService.hashToken(rawToken);
 
@@ -166,62 +159,17 @@ public class AuthService {
   // LOGIN
   // ═══════════════════════════════════════════════════════════════
 
-  /**
-   * Authenticates a user with email + password, issues a token pair.
-   *
-   * <p>Flow: 1. Find user by email (not found → same error as wrong password) 2. Guard: must be
-   * LOCAL account (OAuth2 users get redirect message) 3. Verify password 4. Spring Security's
-   * isEnabled()/isAccountNonLocked() handled by DomainUserDetails — but we check status explicitly
-   * here for a better error message than Spring's generic DisabledException 5. Issue token pair
-   *
-   * <p>ENUMERATION PREVENTION: "Email not found" and "wrong password" return IDENTICAL responses.
-   * An attacker cannot tell which one fired. This prevents user enumeration: discovering whether an
-   * email is registered by observing different errors.
-   *
-   * <p>Both cases: - Same HTTP status (401) - Same error code ("INVALID_CREDENTIALS") - Same
-   * message ("Invalid email or password") - Same approximate response time (BCrypt dummy hash
-   * prevents timing attacks)
-   */
   @Transactional
   public AuthResult login(LoginRequestDto dto) {
-
-    // ── Load user ──────────────────────────────────────────────
     User user =
         userRepository
             .findByEmailForAuth(dto.email())
-            .orElseGet(
+            .filter(account -> account.getAuthProvider().isLocal())
+            .orElseThrow(
                 () -> {
-                  /*
-                   * User not found — but we still run a dummy BCrypt comparison.
-                   * WHY?
-                   *
-                   * Without this, response time when email doesn't exist is ~1ms.
-                   * With BCrypt verification, response time is ~100ms.
-                   * A timing attack reveals: "fast response = email doesn't exist".
-                   *
-                   * The dummy hash takes the same ~100ms regardless.
-                   * Attacker sees ~100ms for both cases — no information leak.
-                   */
                   performDummyPasswordCheck();
-                  throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_CREDENTIALS());
+                  return new UnauthorizedException(ErrorMessages.AUTH.INVALID_CREDENTIALS());
                 });
-
-    // ── Provider guard ─────────────────────────────────────────
-    try {
-      user.guardCanLoginWithCredentials();
-    } catch (IllegalStateException ex) {
-      /*
-       * OAuth2 user trying to use password login.
-       * We give a specific helpful message here — NOT a generic 401.
-       * This is NOT an enumeration risk:
-       *   - The user already knows their email is registered
-       *     (they registered via OAuth2 and are now confused)
-       *   - The message helps them rather than confirming an unknown email
-       */
-      throw new BadRequestException(
-          ErrorMessages.AUTH.OAUTH_ACCOUNT_CREDENTIAL_LOGIN_ATTEMPT(
-              user.getAuthProvider().name(), user.getId()));
-    }
 
     // ── Password verification ──────────────────────────────────
     if (!passwordEncoder.matches(dto.password(), user.getPassword())) {
@@ -254,7 +202,8 @@ public class AuthService {
     }
 
     // ── Issue token pair ───────────────────────────────────────
-    AuthResult result = issueTokenPair(user, UUID.randomUUID());
+    AuthResult result =
+        issueTokenPair(user, UUID.randomUUID(), jwtService.calculateRefreshTokenExpiry());
 
     log.info(LogMessages.AUTH.LOGIN_SUCCESS(user.getId()));
     return result;
@@ -274,7 +223,7 @@ public class AuthService {
         || !subject.equals(user.getProviderId())) {
       throw new UnauthorizedException(ErrorMessages.AUTH.INVALID_CREDENTIALS());
     }
-    return issueTokenPair(user, UUID.randomUUID());
+    return issueTokenPair(user, UUID.randomUUID(), jwtService.calculateRefreshTokenExpiry());
   }
 
   private User locked(UUID userId) {
@@ -314,7 +263,8 @@ public class AuthService {
     if (stored.isExpired())
       throw new UnauthorizedException(ErrorMessages.AUTH.REFRESH_TOKEN_EXPIRED());
     if (!user.isActive()) throw new UnauthorizedException(ErrorMessages.AUTH.ACCOUNT_NOT_ACTIVE());
-    return issueTokenPair(user, stored.getFamilyId());
+    // Rotation cannot extend the original server-side deadline.
+    return issueTokenPair(user, stored.getFamilyId(), stored.getExpiresAt());
   }
 
   @Transactional
@@ -372,40 +322,15 @@ public class AuthService {
   }
 
   // REQUEST PASSWORD RESET
-  /**
-   * Initiates a password reset flow by sending an email.
-   *
-   * <p>This method is deliberately designed to: 1. ALWAYS return the same response (email
-   * enumeration prevention) 2. ALWAYS take approximately the same time (timing attack prevention)
-   * 3. Rate-limit reset requests (email flooding prevention)
-   *
-   * <p>The caller never knows whether the email exists in our system.
-   */
   @Transactional
   public MessageResponseDto requestPasswordReset(String email) {
-
-    /*
-     * We find the user silently — if not found, we do nothing
-     * BUT still return the same success message and take the
-     * same approximate time. The caller learns nothing.
-     */
     userRepository
         .findByEmailForAuth(email)
         .ifPresent(
             user -> {
-
-              // ── Guard: LOCAL only ──────────────────────────────────
-              if (!user.isActive() || !user.getAuthProvider().isLocal()) {
-                /*
-                 * OAuth2 user requested password reset.
-                 * We silently do nothing — no email, no error.
-                 *
-                 * Logging at DEBUG not WARN — this is expected when
-                 * an OAuth2 user confusedly tries "forgot password".
-                 * Logging at WARN would generate noise.
-                 */
-                return;
-              }
+              if (!user.isActive()
+                  || !user.getAuthProvider().isLocal()
+                  || userRepository.hasAdminGrant(user.getId())) return;
 
               // ── Rate limiting ──────────────────────────────────────
               long pendingTokens =
@@ -485,7 +410,11 @@ public class AuthService {
     User user =
         userRepository
             .lockResetOwner(tokenHash)
-            .filter(u -> u.isActive() && u.getAuthProvider().isLocal())
+            .filter(
+                u ->
+                    u.isActive()
+                        && u.getAuthProvider().isLocal()
+                        && !userRepository.hasAdminGrant(u.getId()))
             .orElseThrow(
                 () -> new BadRequestException(ErrorMessages.AUTH.PASSWORD_RESET_LINK_INVALID()));
     PasswordResetToken resetToken =
@@ -557,7 +486,7 @@ public class AuthService {
    * <p>The raw refresh token is returned to the client exactly once. After this method returns, we
    * only have the hash. If the raw token is lost (e.g., response dropped), the user must re-login.
    */
-  private AuthResult issueTokenPair(User user, UUID familyId) {
+  private AuthResult issueTokenPair(User user, UUID familyId, LocalDateTime expiresAt) {
     // ── Generate the tokenId that links both tokens ────────────
     String tokenId = UUID.randomUUID().toString();
 
@@ -567,7 +496,6 @@ public class AuthService {
 
     // ── Hash the refresh token for safe DB storage ─────────────
     String tokenHash = jwtService.hashToken(refreshToken);
-    LocalDateTime expiresAt = jwtService.calculateRefreshTokenExpiry();
 
     // ── Persist the refresh token record ───────────────────────
     RefreshToken refreshTokenEntity =
@@ -589,7 +517,7 @@ public class AuthService {
    * Builds a User domain entity from a RegisterRequestDto.
    *
    * <p>Handles registration-specific defaults explicitly: - authProvider = LOCAL - status = PENDING
-   * - verified = false - password = BCrypt hashed
+   * - verified = false - password = encoded
    */
   private User buildUserFromRegistration(RegisterRequestDto dto) {
     return User.builder()
@@ -613,30 +541,8 @@ public class AuthService {
         .build();
   }
 
-  /**
-   * Runs a dummy BCrypt comparison to normalize response time when a user is not found during
-   * login.
-   *
-   * <p>Prevents timing attacks that reveal whether an email is registered: "Fast response (~1ms) =
-   * email doesn't exist" "Slow response (~100ms) = email exists, checking password"
-   *
-   * <p>With this: both cases take ~100ms. Attacker sees no timing difference — no information
-   * gained.
-   *
-   * <p>The dummy hash is the BCrypt hash of a placeholder string. We compare against it but ALWAYS
-   * reject — the result is discarded.
-   */
   private void performDummyPasswordCheck() {
-    /*
-     * This hash was pre-computed:
-     * BCryptPasswordEncoder().encode("dummy_password_for_timing")
-     *
-     * We run matches() against it to spend the same ~100ms
-     * that a real password comparison would take.
-     * The result is intentionally discarded.
-     */
-    passwordEncoder.matches(
-        "dummy_password_for_timing",
-        "$2a$10$dummyHashForTimingNormalizationOnly.XXXXXXXXXXXXXXXXXX");
+    // Use the current encoder and discard the result. No stored credential is required.
+    passwordEncoder.encode("unused");
   }
 }
