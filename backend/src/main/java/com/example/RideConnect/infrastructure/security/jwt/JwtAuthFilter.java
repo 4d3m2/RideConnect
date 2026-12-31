@@ -120,11 +120,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
        * not a security concern. Logging at WARN would create
        * noise proportional to our token TTL.
        */
-      log.debug(LogMessages.JWT.VERIFY_EXPIRED(extractTokenIdSafely(ex)));
+      log.debug("Access token expired");
       writeUnauthorizedResponse(response, request, ErrorMessages.AUTH.ACCESS_TOKEN_EXPIRED());
       return;
 
-    } catch (JwtException ex) {
+    } catch (JwtException | IllegalArgumentException ex) {
       /*
        * Covers: SignatureException, MalformedJwtException,
        * UnsupportedJwtException, IllegalArgumentException.
@@ -243,34 +243,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
      */
   }
 
-  /**
-   * Safely extracts tokenId from an ExpiredJwtException for logging.
-   *
-   * <p>ExpiredJwtException carries the Claims even when expired — useful for logging which token
-   * expired without re-parsing.
-   *
-   * <p>Returns "unknown" if extraction fails — never throws from logging.
-   */
-  private String extractTokenIdSafely(ExpiredJwtException ex) {
-    try {
-      Object tokenId = ex.getClaims().get("tokenId");
-      return tokenId != null ? tokenId.toString() : "unknown";
-    } catch (Exception e) {
-      return "unknown";
-    }
-  }
-
-  /**
-   * Determines whether this filter should run for a given request.
-   *
-   * <p>Skips the filter for auth endpoints — they don't need JWT verification because they ARE the
-   * mechanism by which tokens are obtained.
-   *
-   * <p>WHY not just pass through (which we do anyway for missing headers)? Small performance
-   * optimization — avoids even checking the header for known-public endpoints. More importantly:
-   * documents intent. Reading shouldNotFilter() immediately tells you which paths are exempt from
-   * JWT processing.
-   */
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
     String path = request.getServletPath();
