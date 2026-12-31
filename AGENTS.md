@@ -10,9 +10,9 @@ This repository is the memory shared by the solo maintainer and successive AI se
 
 ## While working
 
-- Use `main` as the integration base. Read prototype code with `git show master:<path>`. Never bulk-merge `master`. Use short-lived branches and PRs per [ADR 0001](docs/engineering/adr/0001-delivery.md).
+- Use `main` as the integration base. Use short-lived branches and PRs per [ADR 0001](docs/engineering/adr/0001-delivery.md). Build trips and bookings from scratch under [ADR 0008](docs/engineering/adr/0008-ride-rebuild.md). Preserve local `master` at `a8d2773`. Inspect it with `git show master:<path>` for journey and visual reference only. Never merge or cherry-pick the prototype.
 - Keep the [modular monolith](docs/engineering/adr/0002-architecture.md). Match the surrounding code and add focused tests. Prefer small, reversible changes.
-- Apply the [security checks in the Definition of Done](CONTRIBUTING.md#definition-of-done) in every phase. Complete Phase 3 in order, then run the [Phase 3.5 security review](docs/engineering/ROADMAP.md#phase-35--security-review) in its own chat. Verify its exit criteria before starting Phase 4.
+- Apply the [security checks in the Definition of Done](CONTRIBUTING.md#definition-of-done) in every phase. Verify the [Phase 3.5 exit evidence](docs/engineering/phase-3.5.md#test-integration-and-local-cleanup) before Phase 4 and carry forward the [production backlog](docs/engineering/ROADMAP.md#phase-35--security-review). Start Phase 4 with R1 product decisions before implementation.
 - Use the [local guide](LOCAL_DEVELOPMENT.md) for commands. Keep secrets, personal data, generated artifacts and raw logs out of commits and handoffs. Use synthetic fixtures and disposable infrastructure. Preserve existing database volumes and the Flyway baseline.
 - Check authorization before publishing, merging, changing remote settings or doing destructive work. A local change, a pushed branch, an open PR and a merged PR are distinct states.
 

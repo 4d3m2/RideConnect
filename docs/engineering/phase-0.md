@@ -1,6 +1,6 @@
 # Phase 0 · Engineering assessment
 
-**22 December 2026 · Reviewed locally.** Keep the account infrastructure on `main`. Recover the ride journeys from `master` through bounded PRs. The first impediment to CI is a fresh checkout that cannot run the backend context test. The first release blockers concern account permissions, privacy and booking integrity.
+**22 December 2026 · Reviewed locally.** The original assessment recommended keeping the account infrastructure on `main` and recovering ride journeys from `master`. [ADR 0008](adr/0008-ride-rebuild.md) supersedes the porting plan. The first impediment to CI was a fresh checkout that could not run the backend context test. The first release blockers concerned account permissions, privacy and booking integrity.
 
 ## Evidence and limits
 
@@ -22,7 +22,7 @@ The local snapshots share `b1546d0`. `main` at `27a78f6` has seven unique commit
 ## What to keep
 
 - **main** has a useful application/service split, persistence adapters, DTOs, centralized errors, a versioned auth API, cookie sessions, an admin cleanup endpoint, rate limits, Redis caching, an email worker and token cleanup. Keep its Boot-managed security dependencies, Java 21 alignment and existing V1 migration. Its auth, user and supporting service tests provide regression examples.
-- **master** demonstrates the driver and passenger journeys. Recover the profile layout, trip forms, list, details, booking decisions and targeted frontend fixes. Recheck their contracts against the new server. Keep the demo as a reference until parity has been demonstrated.
+- **master** demonstrates the driver and passenger journeys. Use the profile layout, forms, trip list, details and booking decisions as examples when reviewing new designs. Preserve the demo as a historical reference.
 - **Both** use strict TypeScript, shared UI primitives, a cookie-aware Axios client with a shared refresh promise and Spring validation. Retain these conventions while testing failure behavior.
 
 ## Findings and technical debt
@@ -59,7 +59,7 @@ Compare the [original requirements](../../backend/src/main/java/com/example/Ride
 
 ## Decisions still needed
 
-- Before R1, reconcile single versus multiple seats, rebooking after cancellation, trip and booking state names, schedule overlap, trip cancellation and visibility rules. Preserve the requirement that pending requests do not reserve seats. Monetary penalties remain conceptual.
+- During [R1](phase-4.md#questions-for-r1), reconcile single versus multiple seats, rebooking after cancellation, trip and booking state names, schedule overlap, trip cancellation and visibility rules. Preserve the requirement that pending requests do not reserve seats. Monetary penalties remain conceptual.
 - Before integrating real services, confirm data retention, permitted profile fields, OAuth providers and the email delivery guarantee. Document each consequential choice.
 - Before release, define deployment target, service objectives, backup recovery targets and measurable performance budgets with the maintainer.
 

@@ -70,17 +70,22 @@ Work in order from A1 through A5. Include the relevant security checks in each c
 
 **Exit.** S1–S5 are verified, no known security release blockers remain, and the maintainer has reviewed the evidence and outstanding risks. Track deployment-only checks explicitly for production readiness. A green CI run alone cannot establish ASVS conformance. Stop before Phase 4.
 
-## Phase 4 · Recover the ride features
+## Phase 4 · Design and build the ride marketplace
 
-**Entry.** Confirm the [Phase 3.5 security review](#phase-35--security-review) has met its exit criteria before R1. Apply the [Definition of Done](../../CONTRIBUTING.md#definition-of-done) throughout this and subsequent phases.
+**Entry.** The [Phase 3.5 review](#phase-35--security-review) met its exit criteria on main. Follow [ADR 0008](adr/0008-ride-rebuild.md) and the [Definition of Done](../../CONTRIBUTING.md#definition-of-done). Build new trip and booking capabilities on `main` through focused PRs. Preserve `master` at `a8d2773` for journey and visual reference only. [Planning record](phase-4.md).
 
-- [ ] **R1 · P0** Resolve the [product decisions](phase-0.md#decisions-still-needed). Write a transition table, permission matrix and acceptance examples. Decide exact money, time, vehicle capacity, cancellation and rebooking semantics.
-- [ ] **R2 · P1 · after R1** Port profile and trip behavior in separate PRs. Add forward migrations, owner-only edits, lifecycle rules, capacity constraints, public driver summaries and versioned APIs. Prove existing V1 data survives upgrade.
-- [ ] **R3 · P0 · after R2** Implement scoped booking requests, decisions and cancellations with DTOs, legal transitions and database constraints. Test ownership, duplicates, self-booking, conflicting schedules, quantities and terminal states.
-- [ ] **R4 · P0 · with R3** Make seat updates atomic before exposing confirmation. In repeatable PostgreSQL tests, 20 competing one-seat approvals for one remaining seat yield exactly one confirmation. Repeated cancellation restores seats once. Race acceptance against cancellation. Verify all committed counts.
-- [ ] **R5 · P1 · after R2–R4** Port trip UI and booking journeys. Test two browser contexts, filtered pagination, confirmed cancellation, stale availability and denied access. Ensure list requests stay bounded as driver count grows.
+The eight milestones retain the original work IDs. R2 covers 4.2–4.4 and R5 covers 4.7–4.8. Design concurrency in R1 and deliver R3 and R4 together before enabling confirmation.
 
-**Exit.** Demonstrate feature parity against the prototype and agreed improvements on the integrated branch. Document remaining differences. Preserve the historical prototype.
+- [ ] **4.1 · R1 · P0 · Product and domain design.** Reconcile the [requirements](../../backend/src/main/java/com/example/RideConnect/docs/requirement_specifications.md) with the [open decisions](phase-4.md#questions-for-r1). Agree on trip and booking transition tables, a permission and field visibility matrix, transaction boundaries and acceptance examples with the maintainer. Record decisions and deferred work before schema or feature changes.
+- [ ] **4.2 · R2 · P1 · Trip foundation.** Model vehicles, capacity, schedules, exact prices and driver eligibility. Add forward Flyway migrations, constraints and module boundary tests. Verify clean creation and populated upgrades from V1 and current main on disposable PostgreSQL. Preserve existing accounts and migration history.
+- [ ] **4.3 · R2 · P1 · Trip management.** Implement versioned APIs for private drafts, publication, owner-only edits, cancellation and completion. Keep ownership stable. Commit [driver access](adr/0003-account-access.md) and the first trip together. Prove a failed publication leaves both unchanged. Test departure cutoffs, denied writes and history retention.
+- [ ] **4.4 · R2 · P1 · Discovery.** Build paginated trip search and detail views with stable ordering, route, price, time and rating filters, and public driver summaries. Test visibility and query bounds as driver count grows. Keep private account and passenger data out of search results.
+- [ ] **4.5 · R3 · P0 · Booking workflow.** Scope requests, driver decisions and cancellations to participants through explicit DTOs and typed errors. Enforce legal transitions and database constraints. Test duplicate requests, self-booking, schedule conflicts, quantities, terminal states and rebooking. Pending requests consume no seats.
+- [ ] **4.6 · R4 · P0 · Booking integrity.** Commit decisions and seat changes atomically. In repeatable PostgreSQL tests, 20 competing one-seat approvals for one remaining seat yield exactly one confirmation. Repeated cancellation restores the confirmed quantity once. Race acceptance against cancellation. Check final booking states and committed seat counts after each race.
+- [ ] **4.7 · R5 · P1 · Frontend journeys.** Extend the existing profile and navigation. Build publication, discovery, trip details and booking management with the shared client and session handling. Cover license prompts, validation, loading, empty states, stale availability, errors, keyboard use and mobile layouts.
+- [ ] **4.8 · R5 · P1 · Integrated verification.** Use two browser contexts for the driver and passenger. Exercise filtered pagination, booking decisions, confirmed cancellation, stale availability and denied access. Verify stored effects, privacy and bounded list requests on the integrated revision. Record security, migration and regression evidence.
+
+**Exit.** Demonstrate the agreed journeys and failure cases on integrated main. Compare results with R1 and the prototype journeys, explain intentional differences and document remaining risks. Preserve the historical prototype.
 
 ## Phase 5 · Full Compose environment
 

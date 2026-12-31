@@ -1,6 +1,6 @@
 # RideConnect local guide
 
-Use a clean checkout of the Phase 2 branch or a revision containing it. Start at the repository root unless otherwise specified. The preserved `master` prototype has separate setup requirements.
+Start from a clean checkout of current `main` at the repository root unless otherwise specified. See [prototype inspection](#inspect-the-ride-prototype) for historical ride examples.
 
 ## Install and verify the hooks
 
@@ -131,29 +131,17 @@ FROM admin_grants ORDER BY granted_at DESC;
 
 Forgotten password, missing key or suspected compromise requires immediate revocation. Revoke the certificate at the issuer too. A live grant prevents ordinary mail recovery. Independently repeat the original identity checks, investigate access records, recover the ordinary account and rotate credentials before considering a fresh approval with a new certificate. Never grant based solely on inbox access. Log the decision outside the web database and review denied attempts. Test operator lockout recovery and retained audit records before deployment.
 
-## Preview trips on master
+## Inspect the ride prototype
 
-The original workstation has ignored files `backend/src/main/resources/secrets.properties` and `frontend/.env`. Keep them private. Spring requires the properties file even for the test profile. The frontend uses `NEXT_PUBLIC_API_URL=http://localhost:8080` and `NEXT_PUBLIC_OAUTH_URL=http://localhost:8080`.
-
-In terminal 1, run the API with the in-memory test database. The redirect override handles a case mismatch between `redirect_uri` in the YAML and `REDIRECT_URI` in the local properties file.
+[ADR 0008](docs/engineering/adr/0008-ride-rebuild.md) preserves local `master` at `a8d2773` for read-only comparison. Use these commands from your current branch to inspect the historical journeys without changing the checkout or loading old private settings.
 
 ```sh
-git switch master
-cd backend
-./mvnw clean spring-boot:run \
-  -Dspring-boot.run.useTestClasspath=true \
-  -Dspring-boot.run.profiles=test \
-  -Dspring-boot.run.arguments="--app.oauth2.redirect-uri=http://localhost:3000/oauth2/callback --server.address=127.0.0.1"
+git rev-parse --short master
+git show master:backend/src/main/java/com/example/RideConnect/application/service/BookingService.java
+git show 'master:frontend/src/app/(app)/trips/[id]/page.tsx'
 ```
 
-In terminal 2, start Next.js. Run `npm ci` inside `frontend` first for a fresh installation.
-
-```sh
-cd frontend
-npm run dev
-```
-
-Open [registration](http://localhost:3000/register). Use dummy details and open the verification link printed beside `EMAIL_VERIFICATION_STUB` in terminal 1. Register a driver and a passenger in separate browser profiles. Create a trip at [/trips/create](http://localhost:3000/trips/create), request a seat from [/trips](http://localhost:3000/trips), then accept as the driver and cancel as the passenger. Stop both processes with Ctrl+C. H2 discards the demo data when the API stops.
+The remote no longer advertises `master`. If your clone lacks that ref, use the [recorded observations](docs/engineering/phase-0.md#prototype-recovery). The [Phase 4 plan](docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) defines the new implementation and its checks. Use the current [isolated services](#isolated-development-services) for development.
 
 ## Checks and formatting
 
@@ -161,8 +149,7 @@ Open [registration](http://localhost:3000/register). Use dummy details and open 
 | --- | --- | --- |
 | `backend` | `./mvnw spotless:check` | Check Java formatting |
 | `backend` | `./mvnw spotless:apply` | Rewrite Java formatting |
-| `backend` on `master` | `./mvnw test -Dredirect_uri=http://localhost:3000/oauth2/callback` | Run tests with the local redirect override |
-| `backend` on Phase 2 | `./mvnw clean test` | Run the isolated suite |
+| `backend` | `./mvnw clean test` | Run the isolated suite |
 | `frontend` | `npm run lint` | Check ESLint rules |
 | `frontend` | `npx tsc --noEmit` | Check TypeScript |
 | `frontend` | `npm run format:check` | Check TSX formatting on branches with Phase 1 |

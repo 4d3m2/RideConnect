@@ -4,7 +4,7 @@
 
 The two branches contain independent work. `main` carries migrations, Redis and mail integration. `master` carries prototype rides and some UI fixes. A bulk merge would couple unrelated changes and restore older configuration.
 
-Base work on `main`, preserve `master` at `a8d2773` as the recovery reference and port capabilities through focused, tested PRs. Use the [contribution workflow](../../../CONTRIBUTING.md) for all changes, including governance. Keep the history linear through squash merges. Avoid a permanent `develop` branch.
+Base work on `main` and preserve `master` at `a8d2773` as a historical reference. [ADR 0008](0008-ride-rebuild.md) replaces the original plan to port ride features with a new implementation through focused, tested PRs. Use the [contribution workflow](../../../CONTRIBUTING.md) for all changes, including governance. Keep the history linear through squash merges. Avoid a permanent `develop` branch.
 
 The solo maintainer reviews the diff without a mandatory second approver. Require CI checks and resolution of review conversations when configured. Revisit independent approval when another maintainer can review. Local hooks provide feedback. CI must validate the PR independently.
 

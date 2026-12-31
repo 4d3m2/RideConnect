@@ -8,7 +8,7 @@ Start with [current work](docs/engineering/HANDOFF.md), [installation and checks
 2. Start with a clean, current `main`. Branch with a type and short lowercase description, for example `feat/trip-search`, `fix/session-rotation` or `docs/booking-rules`. Keep unrelated cleanup separate.
 3. Use Conventional Commits for commits and the PR title. Use `type(scope): imperative summary`, for example `fix(auth): revoke expired sessions`. Choose a meaningful scope. Types are `feat`, `fix`, `refactor`, `test`, `docs`, `perf`, `build`, `ci`, `chore`, `style` and `revert`. Mark breaking changes with `!` and document impact and migration in the body.
 4. Test the change, inspect the full diff and open a PR to `main`. Describe the behavior before and after, linked work, test evidence, risks and rollback. Add screenshots for UI changes and migration notes for data changes.
-5. Review the diff as a maintainer. AI can assist, but the maintainer owns the decision. Resolve all conversations and pass required checks on the up-to-date branch. Squash merge through the PR using its validated title. Delete only merged feature branches. Preserve `master` as a reference.
+5. Review the diff as a maintainer. AI can assist, but the maintainer owns the decision. Resolve all conversations and pass required checks on the up-to-date branch. Squash merge through the PR using its validated title. Delete only merged feature branches. Preserve `master` as a read-only reference under [ADR 0008](docs/engineering/adr/0008-ride-rebuild.md).
 
 ## Preparing a change
 
