@@ -1,13 +1,11 @@
-# Current handoff · Phase 3 account integrity
+# Current handoff · Ready for Phase 3.5
 
-**2026-12-30.** Read [AGENTS.md](../../AGENTS.md), [contribution rules](../../CONTRIBUTING.md), [Phase 3 evidence](phase-3.md) and the [roadmap](ROADMAP.md#phase-3--account-integrity-and-architecture).
+**2026-12-31.** Phase 3 is complete. [PR #13](https://github.com/4d3m2/RideConnect/pull/13) landed on `main` as `1169d33`. The maintainer confirmed self-review. [PR and main checks passed](phase-3.md#integration--2026-12-31). Phase 3.5 has not started.
 
-A1 and the planning update are integrated. [PR #11](https://github.com/4d3m2/RideConnect/pull/11) was squash merged as `5587e8f` and [main CI passed](https://github.com/4d3m2/RideConnect/actions/runs/52524953869). Preserve master at `a8d2773`. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement).
+This handoff is on local `docs/phase-3-integration` from `main` at `1169d33`. No documentation PR is open at handoff. Preserve local `master` at `a8d2773`. GitHub has no `master` branch. Follow the [manual safeguards](phase-2.md#c5-and-manual-enforcement).
 
-A2–A5 are published on `fix/session-rotation` from that main in [PR #13](https://github.com/4d3m2/RideConnect/pull/13). It supersedes closed, unmerged #12. Review the six implementation commits in order from A2.1 (`b2c6142`). Check the latest revision with `gh pr checks 13` and resolve feedback before requesting merge approval.
-
-Review the [test results and rollout](phase-3.md#a5--2026-12-29), including V3/V4, the independent mail key, coordinated API and client changes, and inherited dependency findings. Release checks remain open. Phase 3.5 has not started.
+Start a new chat for the [Phase 3.5 security review](ROADMAP.md#phase-35--security-review). Carry forward the [release checks](ROADMAP.md#phase-3--account-integrity-and-architecture) and [rollout constraints](phase-3.md#integration-and-recovery). Phase 4 waits for verified Phase 3.5 exit criteria.
 
 ## Resume prompt
 
-> Resume RideConnect Phase 3 integration only. Read AGENTS.md, HANDOFF.md, CONTRIBUTING.md, phase-3.md and the Phase 3 roadmap. Verify PR #13, its latest checks and main. Preserve master at a8d2773. Review A2–A5 in order. Use disposable infrastructure and synthetic data, no private settings or real email. Ask before publishing further changes, merging or changing hosted settings. Keep the records current. Stop before a separate Phase 3.5 session, required before Phase 4.
+> Start RideConnect Phase 3.5 only. Read AGENTS.md, docs/engineering/HANDOFF.md, CONTRIBUTING.md, the Phase 3 integration record and the Phase 3.5 roadmap. Verify the current main and CI against the handoff before starting the review. Preserve local master at a8d2773. Use synthetic data and disposable infrastructure, no private settings or real email. Ask before publishing, merging or changing hosted settings. Update the evidence and handoff. Stop before Phase 4.
