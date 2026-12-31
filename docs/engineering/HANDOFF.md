@@ -1,9 +1,9 @@
-# Current handoff · Phase 3.5 integration pending
+# Current handoff · Phase 3.5 review follow-up
 
-**2026-12-31.** [PR #14](https://github.com/4d3m2/RideConnect/pull/14) is open from `fix/phase-35-security` to main `1169d33`. The maintainer reviewed the [security evidence and risks](phase-3.5.md) and authorized publication. Phase 3.5 exit criteria are satisfied on the tested candidate `41b97f5`. The published head `d2ab5c6` passed hosted checks. The [registration race fix](phase-3.5.md#registration-follow-up) is local and awaiting review and publication approval. No merge or hosted settings change was authorized.
+**2026-12-31.** [PR #14](https://github.com/4d3m2/RideConnect/pull/14) merged as `641474e`. Its head and squash have identical trees and passed CI. The [security review](phase-3.5.md#integration-and-review-findings) met the Phase 3.5 exit criteria. The registration fix is on main even though the original review thread still shows unresolved.
 
-Review the local follow-up, verify CI again after any approved push, review the full diff and [V5 rollout](adr/0007-privileged-access.md), and resolve any feedback under the [manual safeguards](phase-2.md#c5-and-manual-enforcement). Recheck main and its push CI after any separately approved integration. Preserve local master `a8d2773` and `docs/phase-3-integration` at `86d3d51`. Carry forward the [production backlog](ROADMAP.md#phase-35--security-review).
+The [test follow-up](https://github.com/4d3m2/RideConnect/pulls?q=is%3Apr+head%3Atest%2Fphase-35-auth) from `test/phase-35-auth` against `641474e` covers Unicode password limits and concurrent reset redemption. The maintainer will review and merge after checking CI and feedback. Verify the resulting main and its push checks before starting Phase 4 in a new chat. Retain the [production backlog](ROADMAP.md#phase-35--security-review), including duplicate-value log redaction.
 
 ## Resume prompt
 
-> Resume RideConnect Phase 3.5 integration only. Read AGENTS.md, HANDOFF.md, CONTRIBUTING.md and phase-3.5.md. Review the local registration race fix against PR #14 at d2ab5c6. Check its latest head and CI against main. I reviewed the evidence and authorized publication only. Preserve master at a8d2773. Ask before merging, further publication or hosted changes. Stop before Phase 4.
+> Start RideConnect Phase 4 only. Read AGENTS.md, HANDOFF.md, CONTRIBUTING.md and the Phase 4 roadmap. Verify the Phase 3.5 test follow-up merged and main CI passed. Start from current main and take the first incomplete Phase 4 item. Preserve master at a8d2773 as a read-only reference and use git show to inspect it. Ask before publishing or merging.

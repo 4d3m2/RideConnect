@@ -266,7 +266,16 @@ it('keeps the current session visible until the server confirms logout', async (
   await waitFor(() => expect(router.push).toHaveBeenCalledWith('/login'));
 });
 
-it('counts Unicode characters and accepts long passphrases without composition rules', () => {
+it('counts code points at the password length boundaries', () => {
+  expect(newPasswordSchema.safeParse('😀'.repeat(13) + 'x').success).toBe(
+    false,
+  );
+  expect(newPasswordSchema.safeParse('😀'.repeat(127) + 'x').success).toBe(
+    true,
+  );
+});
+
+it('accepts long passphrases without composition rules', () => {
   expect(newPasswordSchema.safeParse('é'.repeat(70) + ' end').success).toBe(
     true,
   );
