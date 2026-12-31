@@ -57,6 +57,7 @@ public class AuthController {
   public ResponseEntity<UserResponseDto> login(
       @Valid @RequestBody LoginRequestDto dto, HttpServletResponse response) {
 
+    limiter.check("login-email", dto.email().strip().toLowerCase(java.util.Locale.ROOT), 10, 300);
     AuthResult result = authService.login(dto);
 
     // Set tokens as httpOnly cookies — never in response body
@@ -107,6 +108,7 @@ public class AuthController {
       @Valid @RequestBody ChangePasswordRequestDto dto,
       HttpServletResponse response) {
 
+    limiter.check("change-password", principal.getUserId().toString(), 5, 300);
     MessageResponseDto result =
         authService.changePassword(principal.getUserId(), principal.getTokenId(), dto);
     cookieService.clearTokenCookies(response);

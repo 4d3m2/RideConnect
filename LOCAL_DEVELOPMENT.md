@@ -99,37 +99,37 @@ For deployment supply separate runtime variables or an external Spring configura
 
 ## Administrator access
 
-All signups start as passengers. There is no default administrator. Ask the intended administrator to register, verify their email and complete their profile. Independently confirm their identity and account UUID. Never ask for their password. A web login cannot promote anyone.
+All signups start as passengers. There is no default administrator. V5 closes all earlier grants. [ADR 0007](docs/engineering/adr/0007-privileged-access.md) explains rollout and rollback constraints. Ordinary loopback HTTP development cannot use privileged endpoints.
 
-Use the [operator script](scripts/admin/admin-access.sql) on the PostgreSQL host with a designated operator login over a Unix socket or loopback. Select the intended database and login through protected PostgreSQL client settings. Check the connection before proceeding. Do not pass secrets in command arguments or paste private query results into reviews.
+### Review and deployment
+
+1. Stop old writers. Use a dedicated non-superuser owner to migrate through V5. Preserve V1 and all historical assignments for private review. Create distinct unprivileged login roles for the web process and each named operator. Deny inherited or public schema creation, role administration, migration ownership and membership across these roles. Restrict connections and require MFA for console access. Verify the database and effective rights before enabling access.
+2. As migration owner run the following with the site's actual role names. The [permissions script](scripts/admin/database-access.sql) assumes fresh roles. Audit existing grants independently. Only the owner should administer the schema. The web process can read grants and operate on application data. Each operator can invoke the local approval function. Protect both identities. A compromised runtime can still read or modify account data.
+
+```sh
+psql -X -v web=ride_web -v operator=individual_login -f scripts/admin/database-access.sql
+```
+
+3. Supply the web login and set `SPRING_FLYWAY_ENABLED=false`. Use UTC on database and application hosts. Configure the API TLS connector with a protected server key, a dedicated client trust store and `SERVER_SSL_CLIENT_AUTH=want`. Require end-to-end TLS to that connector for privileged access. Verify issuer policy, expiry, revocation, rejection of untrusted peers and direct ingress restrictions. Never translate a proxy header into a client certificate.
+4. Independently verify the active local account holder, UUID, email verification and completed profile. Issue a unique client authentication certificate with hardware-protected key custody separate from the password. Verify its leaf SHA-256 fingerprint through the issuing authority. Use 64 lowercase hexadecimal digits without separators. Never request passwords or private keys.
+
+### Grant, revoke and recover
+
+From the database host with an individual operator login over a protected local socket or loopback, select the database through protected client settings. Check the connection before running the [script](scripts/admin/admin-access.sql).
 
 ```sh
 psql -X -c 'select current_database(), session_user, inet_client_addr()'
 psql -X -f scripts/admin/admin-access.sql
 ```
 
-Enter the UUID and type exactly `GRANT` or `REVOKE`. Keep sign-ins and refreshes quiescent on pre-V3 deployments. Once all writers use [ADR 0004](docs/engineering/adr/0004-session-lifecycle.md), the account lock orders sign-ins, refreshes and grants. Grants require active, verified, complete accounts. Revocation also works on inactive accounts. Duplicate grants, missing grants on revoke, unknown accounts and invalid actions fail and roll back. Each successful change invalidates existing sessions and unused reset links. Sign in again. Revocation preserves the historical grant. A new grant requires a new explicit decision.
-
-### Review and deployment
-
-V2 starts with zero grants. Review historical assignments separately and approve only known operators. These queries are read-only. Keep results private.
+Enter the UUID and exactly `GRANT` or `REVOKE`. Only grants prompt for the verified fingerprint. Unknown accounts, invalid actions, duplicate live grants, reused active fingerprints and missing grants on revoke fail. Revocation works on inactive accounts. Both actions terminate sessions and invalidate unused reset links. Sign in again. Check for 403 without the enrolled certificate and approved access only with it. Review the grant times and individual logins privately as an authorized auditor.
 
 ```sql
-SELECT user_id FROM user_roles WHERE role = 'ROLE_ADMIN';
 SELECT user_id, granted_at, granted_by, revoked_at, revoked_by
 FROM admin_grants ORDER BY granted_at DESC;
 ```
 
-For a deployment, run migrations separately using the schema owner, then disable startup migrations for the restricted web process with `SPRING_FLYWAY_ENABLED=false`. Use a separate non-owner runtime login without superuser, schema creation, role management or operator membership. Grant only needed application data access. In particular, grant only SELECT on admin_grants. For example, after creating the runtime login, the schema owner can apply the following using the site's actual role name.
-
-```sql
-GRANT USAGE ON SCHEMA public TO rideconnect_web;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_roles, refresh_tokens, password_reset_tokens, mail_outbox TO rideconnect_web;
-REVOKE ALL ON admin_grants FROM rideconnect_web;
-GRANT SELECT ON admin_grants TO rideconnect_web;
-```
-
-Verify effective privileges including inherited roles. Restrict database and console access to authorized hosts and use individual, MFA-protected operator accounts. The SQL script checks the database connection address. This does not authenticate the human or prevent a privileged database owner from writing directly. The single development database login is unsuitable for this separation. See [ADR 0003](docs/engineering/adr/0003-account-access.md).
+Forgotten password, missing key or suspected compromise requires immediate revocation. Revoke the certificate at the issuer too. A live grant prevents ordinary mail recovery. Independently repeat the original identity checks, investigate access records, recover the ordinary account and rotate credentials before considering a fresh approval with a new certificate. Never grant based solely on inbox access. Log the decision outside the web database and review denied attempts. Test operator lockout recovery and retained audit records before deployment.
 
 ## Preview trips on master
 
@@ -175,6 +175,6 @@ See the [current handoff](docs/engineering/HANDOFF.md) for the next task and the
 
 From the root with Docker, JDK 21 and Node 22 available, run `bash scripts/ci/browser.sh`. The script copies frontend sources and build inputs to a temporary directory, installs locked dependencies, and downloads Playwright Chromium unless you set PLAYWRIGHT_EXECUTABLE_PATH to an installed Chromium-compatible browser. For example, `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/brave bash scripts/ci/browser.sh`.
 
-Leave 127.0.0.1 port 3310 free. The test uses synthetic credentials, a random API port, fresh PostgreSQL and Redis containers and a production Next.js build. It never starts the mail worker. A separate Maven invocation selects BrowserJourney to keep the normal backend suite independent of Node. The browser checks sign-in errors, keyboard access, response headers, denied writes, two-tab session restoration and logout. CI runs this after the backend coverage upload. Do not point browser tests at deployed services.
+Leave 127.0.0.1 port 3310 free. The test uses synthetic credentials, a random API port, fresh PostgreSQL and Redis containers and a production Next.js build. It never starts the mail worker. A separate Maven invocation selects BrowserJourney to keep the normal backend suite independent of Node. The browser also submits a duplicate signup and redeems a seeded synthetic recovery proof twice. It checks sign-in errors, keyboard access, response headers, denied writes, two-tab session restoration and logout. CI runs this after the backend coverage upload. Do not point browser tests at deployed services.
 
-For review screenshots, set `BROWSER_CAPTURE` to an absolute temporary directory outside Git. Successful browser checks on PRs save the synthetic login and dashboard images in the `browser-review` Actions artifact for seven days. Keep the browser fixture synthetic and exclude logs and session data.
+For review screenshots, set `BROWSER_CAPTURE` to an absolute temporary directory outside Git. Successful browser checks on PRs save synthetic login, dashboard, registration and recovery images in the `browser-review` Actions artifact for seven days. Keep the browser fixture synthetic and exclude logs and session data.

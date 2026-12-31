@@ -1,3 +1,4 @@
+import { newPasswordSchema } from '@/lib/utils/validation';
 import {
   act,
   cleanup,
@@ -143,8 +144,8 @@ it('submits registration without role or license fields', async () => {
     Address: 'Example',
     Email: 'sample@example.invalid',
     'Phone Number': '12345678',
-    Password: 'Synthetic1!',
-    'Confirm Password': 'Synthetic1!',
+    Password: 'synthetic sample phrase',
+    'Confirm Password': 'synthetic sample phrase',
   };
   for (const [label, value] of Object.entries(fields)) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -160,7 +161,7 @@ it('submits registration without role or license fields', async () => {
       address: 'Example',
       email: 'sample@example.invalid',
       phone: '12345678',
-      password: 'Synthetic1!',
+      password: 'synthetic sample phrase',
       photo: '',
     }),
   );
@@ -263,4 +264,18 @@ it('keeps the current session visible until the server confirms logout', async (
   expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
   fireEvent.click(button);
   await waitFor(() => expect(router.push).toHaveBeenCalledWith('/login'));
+});
+
+it('counts Unicode characters and accepts long passphrases without composition rules', () => {
+  expect(newPasswordSchema.safeParse('é'.repeat(70) + ' end').success).toBe(
+    true,
+  );
+  for (const password of [
+    'too short',
+    'RideConnect example',
+    'a'.repeat(15),
+    'x'.repeat(128) + 'y',
+  ]) {
+    expect(newPasswordSchema.safeParse(password).success).toBe(false);
+  }
 });

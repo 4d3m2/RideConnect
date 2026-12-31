@@ -126,7 +126,7 @@ public final class AuthTestFactory {
         .address("123 Main St")
         .email("john@example.com")
         .phone("+21612345678")
-        .password("SecureP@ss1")
+        .password("synthetic test passphrase")
         .build();
   }
 

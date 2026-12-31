@@ -1,7 +1,6 @@
 package com.example.RideConnect.application.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -16,10 +15,7 @@ import jakarta.validation.constraints.Size;
  * Google both require it).
  */
 public record ChangePasswordRequestDto(
-    @NotBlank(message = "Current password is required") String currentPassword,
+    @NotBlank(message = "Current password is required") @Size(max = 256) String currentPassword,
     @NotBlank(message = "New password is required")
-        @Size(min = 8, message = "Password must be at least 8 characters")
-        @Pattern(
-            regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).*$",
-            message = "Password must contain uppercase, lowercase, and a digit")
+        @com.example.RideConnect.common.validation.ValidPassword
         String newPassword) {}

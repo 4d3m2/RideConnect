@@ -18,6 +18,30 @@ import org.springframework.test.context.TestPropertySource;
 class BackendApplicationTests {
 
   @Test
+  void passwordsSupportLongPassphrasesAndLegacyHashes(
+      @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder,
+      @Autowired jakarta.validation.Validator validation) {
+    String phrase = "é".repeat(70) + " end";
+    var encoded = encoder.encode(phrase);
+    assertThat(encoder.matches(phrase, encoded)).isTrue();
+    assertThat(encoder.matches(phrase + " ", encoded)).isFalse();
+    assertThat(
+            encoder.matches(
+                "synthetic",
+                new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+                    .encode("synthetic")))
+        .isTrue();
+    for (String input :
+        java.util.List.of(
+            "too short", "RideConnect example", "a".repeat(15), "x".repeat(128) + "y", phrase)) {
+      var dto =
+          new com.example.RideConnect.application.dto.request.ResetPasswordRequestDto(
+              "token", input);
+      assertThat(validation.validate(dto).isEmpty()).isEqualTo(input.equals(phrase));
+    }
+  }
+
+  @Test
   void startsWithoutExternalServices(@Autowired ApplicationContext context) {
     assertThat(context.getBeansOfType(Flyway.class)).isEmpty();
     assertThat(context.getBeansOfType(EmailQueueWorker.class)).isEmpty();

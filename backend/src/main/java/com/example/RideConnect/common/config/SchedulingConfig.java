@@ -58,27 +58,13 @@ public class SchedulingConfig {
      * partial cleanup — not harmful (next run finishes it),
      * but wasteful. Better to let it complete.
      */
-    scheduler.setErrorHandler(
-        throwable -> {
-          /*
-           * Global error handler for ALL scheduled tasks.
-           *
-           * Default Spring behavior: log the exception and CONTINUE.
-           * The job will run again at its next scheduled time.
-           * This is correct — a failed cleanup run should not
-           * crash the application or prevent future runs.
-           *
-           * We override the default to ensure structured logging
-           * consistent with the rest of the application.
-           */
-          org.slf4j.LoggerFactory.getLogger(SchedulingConfig.class)
-              .error(
-                  "SCHEDULED_TASK_ERROR error={} type={}",
-                  throwable.getMessage(),
-                  throwable.getClass().getSimpleName(),
-                  throwable);
-        });
+    scheduler.setErrorHandler(SchedulingConfig::reportFailure);
     scheduler.initialize();
     return scheduler;
+  }
+
+  static void reportFailure(Throwable failure) {
+    org.slf4j.LoggerFactory.getLogger(SchedulingConfig.class)
+        .error("SCHEDULED_TASK_ERROR type={}", failure.getClass().getSimpleName());
   }
 }

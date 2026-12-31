@@ -12,7 +12,7 @@ import java.lang.annotation.RetentionPolicy;
 public @interface ValidPassword {
 
   String message() default
-      "Password must be contain at least one uppercase letter, one lowercase letter, and one digit";
+      "Use 15 to 128 characters. Avoid the service name and single-character repetitions.";
 
   Class<?>[] groups() default {};
 

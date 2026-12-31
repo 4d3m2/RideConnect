@@ -111,13 +111,7 @@ public class TokenCleanupService {
        * We log at ERROR so the ops team sees it in monitoring.
        */
       long durationMs = System.currentTimeMillis() - startMs;
-      log.error(LogMessages.CLEANUP.JOB_FAILED(jobName, durationMs, ex.getMessage()), ex);
-      /*
-       * WHY log ex as the last argument?
-       * SLF4J treats the last Throwable argument specially:
-       * it appends the full stack trace to the log line.
-       * This is critical for diagnosing WHICH exception occurred.
-       */
+      log.error(LogMessages.CLEANUP.JOB_FAILED(jobName, durationMs, ex.getClass().getSimpleName()));
     }
   }
 
@@ -157,7 +151,7 @@ public class TokenCleanupService {
 
     } catch (Exception ex) {
       long durationMs = System.currentTimeMillis() - startMs;
-      log.error(LogMessages.CLEANUP.JOB_FAILED(jobName, durationMs, ex.getMessage()), ex);
+      log.error(LogMessages.CLEANUP.JOB_FAILED(jobName, durationMs, ex.getClass().getSimpleName()));
     }
   }
 

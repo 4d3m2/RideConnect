@@ -2,13 +2,11 @@ package com.example.RideConnect.infrastructure.security;
 
 import com.example.RideConnect.application.port.UserRepository;
 import com.example.RideConnect.common.logging.ErrorMessages;
-import com.example.RideConnect.common.logging.LogMessages;
 import com.example.RideConnect.domain.entity.User;
 import com.example.RideConnect.domain.enums.Role;
 import com.example.RideConnect.domain.enums.UserStatus;
 import java.util.Collection;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -34,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Keeping them separate avoids this entirely.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserDetailsServiceImpl implements UserDetailsService {
@@ -44,19 +41,13 @@ public class UserDetailsServiceImpl implements UserDetailsService {
   @Override
   @Transactional(readOnly = true)
   public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-    log.debug(LogMessages.USER.SECURITY_LOAD_USER_START(email));
 
     User user =
         userRepository
             .findByEmail(email)
             .orElseThrow(
-                () -> {
-                  log.debug(LogMessages.USER.SECURITY_LOAD_USER_NOT_FOUND(email));
-                  return new UsernameNotFoundException(
-                      ErrorMessages.USER.NOT_FOUND_BY_EMAIL(email));
-                });
+                () -> new UsernameNotFoundException(ErrorMessages.AUTH.INVALID_CREDENTIALS()));
 
-    log.debug(LogMessages.USER.SECURITY_LOAD_USER_SUCCESS(email, user.getRoles()));
     return new DomainUserDetails(user);
   }
 
@@ -98,7 +89,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
     @Override
     public String getPassword() {
-      return user.getPassword(); // BCrypt hash stored in DB
+      return user.getPassword();
     }
 
     @Override

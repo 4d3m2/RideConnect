@@ -18,7 +18,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 ### Implemented
 
 * Backend authentication and authorization
-* Passenger-only signup and sign-in. [Administrator access](LOCAL_DEVELOPMENT.md#administrator-access) requires an operator on the database server.
+* Passenger-only signup and sign-in. [Administrator access](LOCAL_DEVELOPMENT.md#administrator-access) requires an operator grant and an enrolled TLS client certificate.
 * [Account views](backend/src/main/java/com/example/RideConnect/docs/users.md) separate public summaries, owner profiles and admin support.
 * Email verification flow
 * Password reset flow
@@ -44,7 +44,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 ### Backend
 
 * Java 21
-* Spring Boot 4.0.5
+* Spring Boot 4.2.1
 * Spring Security
 * Spring Data JPA / Hibernate
 * Flyway
@@ -55,7 +55,7 @@ The trip and booking prototype lives on `master`. Work on `main` follows the [in
 
 ### Frontend
 
-* Next.js 16.2.4
+* Next.js 16.5.3
 * React 19
 * TypeScript 5.7.3
 * Axios

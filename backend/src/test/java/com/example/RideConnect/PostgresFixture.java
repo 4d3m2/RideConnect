@@ -26,6 +26,8 @@ import org.testcontainers.utility.MountableFile;
     properties = {
       "server.address=127.0.0.1",
       "spring.datasource.driver-class-name=org.postgresql.Driver",
+      "spring.datasource.username=test",
+      "spring.datasource.password=synthetic",
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.flyway.enabled=true",
       "spring.flyway.baseline-on-migrate=false",
@@ -34,7 +36,8 @@ import org.testcontainers.utility.MountableFile;
 @org.springframework.test.annotation.DirtiesContext
 abstract class PostgresFixture {
   @Container
-  static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+  static final PostgreSQLContainer postgres =
+      new PostgreSQLContainer("postgres:16-alpine").withUsername("test").withPassword("synthetic");
 
   @Container
   static final GenericContainer<?> redis =
@@ -45,8 +48,6 @@ abstract class PostgresFixture {
   @DynamicPropertySource
   static void connections(DynamicPropertyRegistry properties) {
     properties.add("spring.datasource.url", postgres::getJdbcUrl);
-    properties.add("spring.datasource.username", postgres::getUsername);
-    properties.add("spring.datasource.password", postgres::getPassword);
     properties.add("spring.data.redis.host", redis::getHost);
     properties.add("spring.data.redis.port", redis::getFirstMappedPort);
   }
@@ -65,6 +66,12 @@ abstract class PostgresFixture {
   }
 
   int changeAccess(User user, String confirmation) throws Exception {
+    return changeAccess(
+        user, confirmation, jwt.hashToken(user.getId().toString()), postgres.getUsername());
+  }
+
+  int changeAccess(User user, String confirmation, String fingerprint, String operator)
+      throws Exception {
     postgres.copyFileToContainer(
         MountableFile.forHostPath("../scripts/admin/admin-access.sql"), "/tmp/grant.sql");
     return postgres
@@ -72,11 +79,13 @@ abstract class PostgresFixture {
             "sh",
             "-c",
             """
-        printf '%s\n' "$1" "$2" | psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/grant.sql
+        printf '%s\n' "$1" "$2" "$3" | psql -X -U "$4" -d "$POSTGRES_DB" -f /tmp/grant.sql
         """,
             "grant",
             user.getId().toString(),
-            confirmation)
+            confirmation,
+            fingerprint,
+            operator)
         .getExitCode();
   }
 }

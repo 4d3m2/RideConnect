@@ -29,6 +29,8 @@ public interface UserRepository {
   Optional<User> findByCin(String cin);
 
   // Existence check
+  boolean hasAdminGrant(UUID id);
+
   boolean existsByEmail(String email);
 
   boolean existsByCin(String cin);

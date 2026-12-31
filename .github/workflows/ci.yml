@@ -84,6 +84,8 @@ jobs:
           path: |
             ${{ runner.temp }}/browser-review/login-mobile.png
             ${{ runner.temp }}/browser-review/dashboard.png
+            ${{ runner.temp }}/browser-review/registration.png
+            ${{ runner.temp }}/browser-review/recovery.png
           if-no-files-found: error
           retention-days: 7
 

@@ -64,6 +64,11 @@ public class JpaUserRepository implements UserRepository {
 
   // Existence checks
   @Override
+  public boolean hasAdminGrant(UUID id) {
+    return springDataRepo.hasAdminGrant(id);
+  }
+
+  @Override
   public boolean existsByEmail(String email) {
     return springDataRepo.existsByEmail(email);
   }

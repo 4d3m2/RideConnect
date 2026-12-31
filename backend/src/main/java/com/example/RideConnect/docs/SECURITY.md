@@ -118,12 +118,12 @@ The application supports OAuth2 social login via Google when configured.
 Method-level authorization is enabled with `@EnableMethodSecurity`.
 
 - `@PreAuthorize("isAuthenticated()")` protects authenticated-only endpoints
-- `UserSecurity.isAdmin(authentication)` requires a current V2 administrator grant and a matching live session. A legacy role entry never qualifies. Only the [server operator procedure](../../../../../../../../LOCAL_DEVELOPMENT.md#administrator-access) changes grants.
+- `UserSecurity.isAdmin(authentication)` requires a current V5 grant, live local session and matching TLS client certificate on each privileged request. A legacy role entry never qualifies. Only the [server operator procedure](../../../../../../../../LOCAL_DEVELOPMENT.md#administrator-access) changes grants.
 - Owner-sensitive endpoints use `UserSecurity.isOwner(authentication, #id)`
 
 ## Authentication provider
 
-A `DaoAuthenticationProvider` is wired with `UserDetailsServiceImpl` and `BCryptPasswordEncoder`.
+A `DaoAuthenticationProvider` is wired with `UserDetailsServiceImpl` and a versioned password encoder with legacy bcrypt fallback.
 
 `UserDetailsServiceImpl` loads a domain `User` by email and exposes Spring Security state flags:
 
