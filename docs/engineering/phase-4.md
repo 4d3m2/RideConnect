@@ -1,10 +1,10 @@
 # Phase 4 · Ride marketplace planning
 
-**2026-12-31 · Direction agreed, R1 open.** The maintainer chose a fresh build after comparing local `master` at `a8d2773` with `main` at `e73bd50`. [ADR 0008](adr/0008-ride-rebuild.md) records why. The [eight milestones](ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) retain the original R1–R5 IDs. No ride code, API, migration or product policy was implemented in this planning change.
+**2026-12-31 · Planning baseline.** The maintainer chose a fresh build after comparing local `master` at `a8d2773` with `main` at `e73bd50`. [ADR 0008](adr/0008-ride-rebuild.md) records why. The [eight milestones](ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) retain the original R1–R5 IDs. No ride code, API, migration or product policy was implemented in this planning change.
 
 ## Questions for R1
 
-Use the [product requirements](../../backend/src/main/java/com/example/RideConnect/docs/requirement_specifications.md) and [prototype observations](phase-0.md#prototype-recovery) to prepare concrete options for the maintainer. Record the chosen rules and examples in the repository.
+The [R1 review](phase-4.1.md) resolved the following original questions on 2027-01-02. See the [product requirements](../../backend/src/main/java/com/example/RideConnect/docs/requirement_specifications.md) and [prototype observations](phase-0.md#prototype-recovery) for context.
 
 | Decision | Example the agreed design must answer |
 | --- | --- |
@@ -24,7 +24,7 @@ Use the [product requirements](../../backend/src/main/java/com/example/RideConne
 
 ## Planning evidence
 
-Branch `docs/ride-rebuild` starts at `e73bd50` after [PR #15 and successful main CI](phase-3.5.md#test-integration-and-local-cleanup). The [planning PR](https://github.com/4d3m2/RideConnect/pulls?q=is%3Apr+head%3Adocs%2Fride-rebuild) is for maintainer review. Confirm its merge and resulting main checks before starting R1. Keep the [production security follow-ups](ROADMAP.md#phase-35--security-review) visible throughout delivery.
+Branch `docs/ride-rebuild` started at `e73bd50` after [PR #15 and successful main CI](phase-3.5.md#test-integration-and-local-cleanup). [PR #16](https://github.com/4d3m2/RideConnect/pull/16) merged as `5ef0af8` and [main push CI](https://github.com/4d3m2/RideConnect/actions/runs/53047121643) passed. See the [R1 record](phase-4.1.md) for the design review. Keep the [production security follow-ups](ROADMAP.md#phase-35--security-review) visible throughout delivery.
 
 Local checks passed for 167 relative links and anchors across 13 Markdown files, the [read-only inspection commands](../../LOCAL_DEVELOPMENT.md#inspect-the-ride-prototype), all eight unchecked milestones and their work IDs. The proposed title passed `npm run check:message` and `git diff --check main` passed. Application tests were skipped for this documentation-only change.
 
