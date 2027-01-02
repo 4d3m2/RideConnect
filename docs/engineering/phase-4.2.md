@@ -1,6 +1,6 @@
 # Phase 4.2 · Trip foundation
 
-**2027-01-02 · Local branch `feat/trip-foundation` from `main` at `5e4ca81`.** GitHub confirmed [PR #17](https://github.com/4d3m2/RideConnect/pull/17) merged and [main push CI 41](https://github.com/4d3m2/RideConnect/actions/runs/53292066077) passed on that squash. Local main, origin/main and GitHub main matched. `git diff --exit-code 417fda4 main` confirmed the same tree as the R1 branch. Reviewed the [Phase 3.5 exit](phase-3.5.md#test-integration-and-local-cleanup) and [R1 decisions](phase-4.1.md). Local master remains at `a8d2773`. No push or PR for 4.2.
+**2027-01-02 · Local branch `feat/trip-foundation` from `main` at `5e4ca81`.** GitHub confirmed [PR #17](https://github.com/4d3m2/RideConnect/pull/17) merged and [main push CI 41](https://github.com/4d3m2/RideConnect/actions/runs/53292066077) passed on that squash. Local main, origin/main and GitHub main matched. `git diff --exit-code 417fda4 main` confirmed the same tree as the R1 branch. Reviewed the [Phase 3.5 exit](phase-3.5.md#test-integration-and-local-cleanup) and [R1 decisions](phase-4.1.md). Local master remains at `a8d2773`. The maintainer authorized pushing the branch and opening [PR #18](https://github.com/4d3m2/RideConnect/pull/18) against main.
 
 ## Scope and evidence
 
@@ -19,10 +19,10 @@ Validate Flyway before enabling writers. On failure inspect lock contention and 
 ## Local checks
 
 - `cd backend && ./mvnw -B -ntp clean spotless:check verify` passed on JDK 21 after formatting the lock test. All 105 unit and 51 integration tests passed with zero skips. `docker compose --env-file .env.example config --quiet` and `bash scripts/ci/check-package.sh` passed. `jar tf backend/target/backend-*.jar` listed V1 through V6.
-- `git diff --exit-code main -- 'backend/src/main/resources/db/migration/V[1-5]*' backend/src/main/resources/application.yml` passed. MarkdownIt checked 295 relative links and anchors across 38 Markdown files. `git diff --check main` and `printf '%s\n' 'feat(trips): model trip terms and driver eligibility' | npm run check:message` passed. Hosted CI is pending publication.
+- `git diff --exit-code main -- 'backend/src/main/resources/db/migration/V[1-5]*' backend/src/main/resources/application.yml` passed. MarkdownIt checked 295 relative links and anchors across 38 Markdown files. `git diff --check main` and `printf '%s\n' 'feat(trips): model trip terms and driver eligibility' | npm run check:message` passed. The pre-push Spotless check passed for `22c2029`.
 
 ## Remaining work
 
 Follow [ADR 0009](adr/0009-ride-transactions.md) in 4.3. Define the locality allowlist, apply text and strict input checks before persistence, grant only necessary trip rights and test session, ownership, account changes, rollback, deactivation and time transitions together. A1 and A2 still require command tests. Discovery, booking concurrency and browser cases remain on the [roadmap](ROADMAP.md#phase-4--design-and-build-the-ride-marketplace). Keep the [production security backlog](ROADMAP.md#phase-35--security-review), especially database diagnostic redaction. No HTTP, frontend or booking changes here.
 
-Next action is maintainer authorization for push and PR. Leave review and merge to the maintainer. Stop before 4.3.
+PR #18 is open for maintainer review. GitHub started CI on implementation commit `22c2029`. This documentation update records publication. Check the [latest revision](https://github.com/4d3m2/RideConnect/pull/18/checks) before merge. Leave review and merge to the maintainer. Stop before 4.3.
