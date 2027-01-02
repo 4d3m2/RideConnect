@@ -173,28 +173,38 @@ public class User {
     return this.status == UserStatus.ACTIVE && this.verified;
   }
 
-  /**
-   * Called only inside the ride publication transaction. Existing licenses cannot be replaced here.
-   */
+  public boolean canParticipateInRides() {
+    return isActive()
+        && profileComplete
+        && roles != null
+        && (roles.contains(Role.ROLE_PASSENGER) || roles.contains(Role.ROLE_DRIVER));
+  }
+
+  public boolean hasDrivingLicense() {
+    return licenseNumber != null && !licenseNumber.isBlank();
+  }
+
+  /** Called only inside the ride publication transaction. */
   public void prepareForRidePublication(String license) {
-    if (!isActive() || !profileComplete) {
+    if (!canParticipateInRides()) {
       throw new IllegalStateException("Complete and verify your account before publishing");
     }
-    if (canAcceptRides()) return;
-    if (license == null || license.isBlank() || license.length() > 50) {
-      throw new IllegalStateException(
-          "A driving license number of up to 50 characters is required");
+    if (!hasDrivingLicense()) {
+      if (license == null || license.isBlank() || license.length() > 50) {
+        throw new IllegalStateException(
+            "A driving license number of up to 50 characters is required");
+      }
+      licenseNumber = license.strip();
     }
-    licenseNumber = license.strip();
-    roles = new HashSet<>(roles);
-    roles.add(Role.ROLE_DRIVER);
+    if (!roles.contains(Role.ROLE_DRIVER) || !roles.contains(Role.ROLE_PASSENGER)) {
+      roles = new HashSet<>(roles);
+      roles.add(Role.ROLE_PASSENGER);
+      roles.add(Role.ROLE_DRIVER);
+    }
   }
 
   public boolean canAcceptRides() {
-    return this.roles.contains(Role.ROLE_DRIVER)
-        && isActive()
-        && licenseNumber != null
-        && !licenseNumber.isBlank();
+    return canParticipateInRides() && roles.contains(Role.ROLE_DRIVER) && hasDrivingLicense();
   }
 
   public void guardNotDeleted() {

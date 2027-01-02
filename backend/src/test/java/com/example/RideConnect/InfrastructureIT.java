@@ -1,8 +1,11 @@
 package com.example.RideConnect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import com.example.RideConnect.account.rides.RideAccounts;
+import com.example.RideConnect.account.rides.RideAccounts.DriverEligibility;
 import com.example.RideConnect.application.port.RefreshTokenRepository;
 import com.example.RideConnect.domain.entity.RefreshToken;
 import com.example.RideConnect.domain.entity.User;
@@ -14,6 +17,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
@@ -22,6 +26,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -60,7 +65,8 @@ class InfrastructureIT extends PostgresFixture {
             "V2__admin_grants.sql",
             "V3__session_lifecycle.sql",
             "V4__mail_outbox.sql",
-            "V5__privileged_access.sql");
+            "V5__privileged_access.sql",
+            "V6__trip_foundation.sql");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
@@ -263,7 +269,9 @@ class InfrastructureIT extends PostgresFixture {
               "delete from admin_grants",
               "create table public.unauthorized(id int)",
               "alter table users add unauthorized int",
-              "select * from flyway_schema_history")) {
+              "select * from flyway_schema_history",
+              "select * from trips",
+              "update trips set state='PUBLISHED'")) {
         var denied =
             postgres.execInContainer(
                 "psql", "-X", "-U", role, "-d", postgres.getDatabaseName(), "-c", sql);
@@ -393,6 +401,61 @@ class InfrastructureIT extends PostgresFixture {
     request(admin, "DELETE", path, null, 204);
     awaitEviction(key);
     request(passenger, "GET", path, null, 404);
+  }
+
+  @Test
+  void eligibilityRequiresACallerTransactionAndNeverPromotes(
+      @Autowired TransactionTemplate transaction, @Autowired RideAccounts rides) {
+    var passenger = persist(UserTestFactory.aPassenger());
+    var licensed = UserTestFactory.aPassenger();
+    licensed.setLicenseNumber("ON-FILE");
+    var licensedId = persist(licensed).getId();
+    var driver = persist(UserTestFactory.aDriverPassenger());
+    var incomplete = persist(UserTestFactory.aPassenger());
+    incomplete.setProfileComplete(false);
+    accounts.save(incomplete);
+    assertThatThrownBy(() -> rides.lockForDriving(passenger.getId()))
+        .isInstanceOf(IllegalTransactionStateException.class);
+    transaction.executeWithoutResult(
+        status -> {
+          assertThat(rides.lockForDriving(passenger.getId()))
+              .isEqualTo(DriverEligibility.LICENSE_REQUIRED);
+          assertThat(rides.lockForDriving(licensedId)).isEqualTo(DriverEligibility.LICENSE_ON_FILE);
+          assertThat(rides.lockForDriving(driver.getId())).isEqualTo(DriverEligibility.DRIVER);
+          assertThat(rides.lockForDriving(incomplete.getId()))
+              .isEqualTo(DriverEligibility.INELIGIBLE);
+          assertThat(rides.lockForDriving(UUID.randomUUID()))
+              .isEqualTo(DriverEligibility.INELIGIBLE);
+        });
+    assertThat(accounts.findById(passenger.getId()).orElseThrow().getRoles())
+        .containsExactly(Role.ROLE_PASSENGER);
+    var unchanged = accounts.findById(licensedId).orElseThrow();
+    assertThat(unchanged.getRoles()).containsExactly(Role.ROLE_PASSENGER);
+    assertThat(unchanged.getLicenseNumber()).isEqualTo("ON-FILE");
+  }
+
+  @Test
+  void eligibilityHoldsAccountLockUntilCommit(
+      @Autowired TransactionTemplate transaction, @Autowired RideAccounts rides) throws Exception {
+    var id = persist(UserTestFactory.aDriverPassenger()).getId();
+    try (var other = postgres.createConnection("");
+        var lock = other.prepareStatement("select id from users where id=? for update nowait")) {
+      lock.setObject(1, id);
+      transaction.executeWithoutResult(
+          status -> {
+            assertThat(rides.lockForDriving(id)).isEqualTo(DriverEligibility.DRIVER);
+            assertThatThrownBy(lock::executeQuery)
+                .isInstanceOfSatisfying(
+                    SQLException.class,
+                    failure -> assertThat(failure.getSQLState()).isEqualTo("55P03"));
+          });
+      try (var rows = lock.executeQuery()) {
+        assertThat(rows.next()).isTrue();
+      }
+    }
+    database.update("update users set status='SUSPENDED' where id=?", id);
+    transaction.executeWithoutResult(
+        status -> assertThat(rides.lockForDriving(id)).isEqualTo(DriverEligibility.INELIGIBLE));
   }
 
   @Test
