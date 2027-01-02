@@ -18,6 +18,8 @@ class ArchitectureTest {
         .isZero();
     String root = "com.example.RideConnect.";
     String directory = root + "account.directory.";
+    String trip = root + "trip.";
+    String rideAccounts = root + "account.rides.RideAccounts";
     var edges =
         output
             .toString()
@@ -27,8 +29,27 @@ class ArchitectureTest {
             .map(s -> s.split("\\s+"))
             .toList();
     assertThat(edges).anyMatch(e -> e[0].equals(directory + "AccountDirectory"));
+    assertThat(edges).anyMatch(e -> e[0].equals(trip + "TripOffer"));
+    assertThat(edges).anyMatch(e -> e[0].equals(rideAccounts));
     for (var edge : edges) {
       String from = edge[0], to = edge[2];
+      if (from.startsWith(trip)) {
+        if (!to.startsWith(trip) && !to.startsWith("java.")) {
+          assertThat(to).isIn(rideAccounts, rideAccounts + "$DriverEligibility");
+        }
+        assertThat(to).doesNotStartWith("java.sql.").doesNotStartWith("java.net.");
+      } else {
+        // No public trip operations yet.
+        assertThat(to).doesNotStartWith(trip);
+      }
+      if (from.startsWith(root + "account.rides.") && to.startsWith(root)) {
+        if (!to.startsWith(root + "account.rides.")) {
+          assertThat(to)
+              .isIn(root + "application.port.UserRepository", root + "domain.entity.User");
+        }
+      } else if (to.startsWith(root + "account.rides.")) {
+        assertThat(from).startsWith(trip);
+      }
       if (from.startsWith(directory)) {
         if (to.startsWith(root)) assertThat(to).startsWith(directory);
         if (!from.equals(directory + "JdbcDirectoryStore"))

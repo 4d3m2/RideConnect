@@ -27,12 +27,13 @@ The [Phase 3.5 security review](docs/engineering/ROADMAP.md#phase-35--security-r
 * HTTP-only cookie session management
 * Redis integration and caching support
 * Flyway database migration support
+* [Trip foundation](docs/engineering/phase-4.2.md) with vehicle capacity, Tunis schedules, exact TND prices, driver eligibility and the V6 schema
 * Backend module docs in `backend/src/main/java/com/example/RideConnect/docs`
 * Frontend auth pages: login, register, forgot password, reset password, verify email, OAuth2 callback, dashboard
 
 ### Not yet implemented
 
-* Trip publishing, search, and booking. First publication will request a driving license and add driver access within the publishing transaction.
+* Trip publishing, search, and booking. First publication will request a missing driving license and add driver access within the publishing transaction.
 * Driver/passenger trip lifecycle management
 * Payment or messaging integration
 * Full admin oversight features beyond auth
@@ -82,6 +83,8 @@ package.json      # Repository hooks and validation commands
 
 ```
 backend/src/main/java/com/example/RideConnect/
+  ├── account/        # directory and ride eligibility
+  ├── trip/           # vehicle, seat offer, schedule and price rules
   ├── api/            # REST controllers
   ├── application/    # services, DTOs, ports
   ├── domain/         # entities and enums

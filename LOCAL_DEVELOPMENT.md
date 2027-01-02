@@ -103,7 +103,7 @@ All signups start as passengers. There is no default administrator. V5 closes al
 
 ### Review and deployment
 
-1. Stop old writers. Use a dedicated non-superuser owner to migrate through V5. Preserve V1 and all historical assignments for private review. Create distinct unprivileged login roles for the web process and each named operator. Deny inherited or public schema creation, role administration, migration ownership and membership across these roles. Restrict connections and require MFA for console access. Verify the database and effective rights before enabling access.
+1. Stop old writers. Use a dedicated non-superuser owner to migrate through V6. Preserve V1 and all historical assignments for private review. [V6](docs/engineering/phase-4.2.md#rollout-and-recovery) adds an empty trips table. Keep web and operator access to it disabled during Phase 4.2. Create distinct unprivileged login roles for the web process and each named operator. Deny inherited or public schema creation, role administration, migration ownership and membership across these roles. Restrict connections and require MFA for console access. Verify the database and effective rights before enabling access.
 2. As migration owner run the following with the site's actual role names. The [permissions script](scripts/admin/database-access.sql) assumes fresh roles. Audit existing grants independently. Only the owner should administer the schema. The web process can read grants and operate on application data. Each operator can invoke the local approval function. Protect both identities. A compromised runtime can still read or modify account data.
 
 ```sh
