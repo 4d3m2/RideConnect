@@ -1,11 +1,11 @@
 # RideConnect product requirements
 
-**Phase 4 design input.** [ADR 0008](../../../../../../../../docs/engineering/adr/0008-ride-rebuild.md) calls for a fresh implementation on `main`. The [Phase 4 roadmap](../../../../../../../../docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace) defines delivery scope. Sections 4.2–4.5, 5 and 12 describe intended behavior. Resolve [open product questions](../../../../../../../../docs/engineering/phase-4.md#questions-for-r1) in R1 before treating the proposed states, seat quantities or rebooking limits as API or database contracts. Monetary penalties remain conceptual.
+**Phase 4.1 design.** The [trip and booking rules](../../../../../../../../docs/engineering/ride-rules.md) define the Phase 4 journeys, transitions and visibility. See [acceptance examples](../../../../../../../../docs/engineering/ride-acceptance.md), [transaction boundaries](../../../../../../../../docs/engineering/adr/0009-ride-transactions.md) and the [delivery roadmap](../../../../../../../../docs/engineering/ROADMAP.md#phase-4--design-and-build-the-ride-marketplace). Build from scratch under [ADR 0008](../../../../../../../../docs/engineering/adr/0008-ride-rebuild.md). These rules describe planned behavior. Ratings submission, moderation, payments and penalties remain outside Phase 4.
 
 ## 1. System Overview
 
 ### 1.1 Purpose
-A ride-sharing platform where drivers publish trips and passengers browse and request reservations. First publication prompts for a driving license.
+A ride-sharing platform where drivers publish trips and passengers browse and request reservations. First publication prompts for a driving license only if one is missing.
 
 ### 1.2 Objectives
 - Enable efficient matching between drivers and passengers
@@ -17,7 +17,7 @@ A ride-sharing platform where drivers publish trips and passengers browse and re
 
 ## 2. Definitions
 
-- **Trip**: A planned journey published by a driver
+- **Trip**: A planned journey that starts as a private draft
 - **Booking**: A passenger’s request to reserve one or more seats on a trip
 - **Rating**: Feedback score given after trip completion
 - **User**: Any registered participant (driver, passenger, admin)
@@ -33,7 +33,7 @@ Searches trips and requests bookings.
 Creates trips and manages bookings.
 
 ### 3.3 Administrator
-Oversees moderation, system integrity, and enforcement. Only authorized server operators may grant or revoke this access.
+Manages accounts. Only authorized server operators may grant or revoke this access. Administration grants no additional access to rides in Phase 4.
 
 ---
 
@@ -57,114 +57,31 @@ Oversees moderation, system integrity, and enforcement. Only authorized server o
 
 ### 4.2 Driver Functionality
 
-#### 4.2.1 Trip Creation
-On a first publish attempt, ask for a driving license if missing. Save it and add driver access alongside passenger access only when publication commits. A failed or cancelled publication leaves the account unchanged. Never display the license publicly.
-
-Drivers must define the following fields.
-- Origin and destination
-- Vehicle details
-- Departure date/time
-- Available seats (≤ vehicle capacity)
-- Price per seat
-- Optional description
-
-#### 4.2.2 Trip Lifecycle States
-Trips must have states:
-- **Draft** (visible only to driver)
-- **Active** (searchable)
-- **Full** (no seats available)
-- **Cancelled**
-- **Completed**
-
-#### 4.2.3 Trip Management
-- Edit trip before departure
-- Cancel trip (penalties may apply)
-- View all created trips
-
-#### 4.2.4 Booking Management
-- View booking requests
-- Accept/reject requests
-- View confirmed passengers
-
----
+- A complete, active, verified account can save a private draft. On publication prompt for a missing driving license. Commit it and driver access alongside passenger access with the trip. Preserve an existing license. Failure or abandonment leaves the account unchanged.
+- Specify origin, destination, meeting points, vehicle, total seats including the driver, passenger seats offered, dated departure and arrival in Africa/Tunis, and exact TND per seat. Allow free rides and an optional short public description. Phone sharing is optional.
+- [Trip transitions](../../../../../../../../docs/engineering/ride-rules.md#trip-transitions) cover draft, published, in progress, completed and cancelled. Full is derived. Only the owner manages the trip. Lock all terms while any request is pending or confirmed.
+- Review the trip's requests, approve or reject pending groups, cancel individual confirmations with a recorded category, or cancel the trip before departure. Complete at or after planned arrival. The system closes it 24 hours after planned arrival if needed.
 
 ### 4.3 Passenger Functionality
 
-#### 4.3.1 Trip Search
-- Search by:
-    - Origin
-    - Destination
-- Filters:
-    - Price
-    - Departure time
-    - Driver rating
-- Results:
-    - Sorted by best match (nearest relevance)
-    - Paginated
-    - Cached for performance
-
-#### 4.3.2 Trip Viewing
-- View trip details
-- View driver profile and rating
-
-#### 4.3.3 Booking Requests
-- Request multiple seats (≤ available capacity)
-- Cancel request before acceptance (no penalty)
-- Cancel accepted booking (penalties apply)
-
----
+- [Discover trips](../../../../../../../../docs/engineering/ride-rules.md#discovery) by route, per-seat price, departure time and driver rating. Guests see limited cards. Signed-in results use departure and trip ID ordering and include a public driver summary. Keep private details out of results.
+- Request seats for the traveling requester and unnamed companions as a single group. Review the quote. A passenger sees only their own attempts. Reveal phone numbers only to mutually consenting confirmed pairs until planned arrival, subject to the [visibility rules](../../../../../../../../docs/engineering/ride-rules.md#permission-and-field-visibility-matrix).
 
 ### 4.4 Booking System
 
-#### 4.4.1 Booking States
-- Pending
-- Accepted
-- Rejected
-- Cancelled
-- Completed
-
-#### 4.4.2 Booking Rules
-- Pending requests may exceed capacity
-- Seats are reserved **only upon acceptance**
-- System must prevent overbooking at acceptance time
-- A passenger may request multiple seats per booking
-- Duplicate bookings for the same trip must be prevented
-
-#### 4.4.3 Concurrency & Atomicity
-The following operations must be **atomic and race-condition safe**:
-- Booking acceptance
-- Seat allocation updates
-- Cancellation seat release
-
----
+- [Booking transitions](../../../../../../../../docs/engineering/ride-rules.md#booking-transitions) cover pending, confirmed, rejected, cancelled, expired and completed. Only confirmed groups allocate seats. Check the full quantity at request and approval. Pending totals can exceed the offer.
+- Check [both roles on one calendar](../../../../../../../../docs/engineering/ride-rules.md#schedule). Allow overlapping pending requests. Recheck schedule and availability atomically on approval. Expire pending requests at departure.
+- Keep decisions, seat effects and history consistent under contention, retries and failure. Never partially accept a group or automatically fill a vacancy.
 
 ### 4.5 Cancellation Policies
 
-#### 4.5.1 Passenger Cancellation
-- Before acceptance: no penalty
-- After acceptance:
-    - Penalty depends on:
-        - Time remaining before departure
-        - Trip duration
-        - Seat price
-    - Penalties include:
-        - Partial payment
-        - Full payment
-        - Rating impact
-
-#### 4.5.2 Driver Cancellation
-- Penalties based on similar metrics
-- Enforcement includes:
-    - Temporary restrictions
-    - Account suspension
-    - Administrative review for repeated behavior
-
-#### 4.5.3 Seat Handling
-- Cancellation must immediately free reserved seats
+- Until departure the requester can withdraw or cancel the whole group and make a fresh request if still eligible. No seat guarantee carries over. Rejection and individual driver cancellation bar a new request on the same trip.
+- A cancelled confirmation releases its full quantity once. Trip cancellation closes every live attempt in one transaction. Account deactivation cancels future participation. Preserve restricted participant history.
+- Defer monetary penalties, rating impacts, automated sanctions and administrative review policies.
 
 ---
 
-### 4.6 Rating System
+### 4.6 Rating System (future)
 
 #### 4.6.1 Submission
 - Allowed only after trip completion
@@ -191,7 +108,7 @@ The following operations must be **atomic and race-condition safe**:
 - Suspend/restore accounts
 - Soft delete accounts (no hard deletion)
 
-#### 4.7.2 Trip Oversight
+#### 4.7.2 Trip Oversight (future)
 - View all trips
 - Remove inappropriate/fraudulent trips (soft delete)
 
@@ -206,11 +123,11 @@ The following operations must be **atomic and race-condition safe**:
 - Authentication required for protected actions
 - A driver cannot book their own trip
 - A user may act as both driver and passenger
-- Users cannot book trips that conflict with their own trip schedules
-- Trips cannot be modified after departure
-- Booking acceptance final unless cancelled
+- Driving and confirmed riding commitments require at least 30 minutes between planned arrival and next departure
+- At departure close listing edits, new requests, booking decisions and cancellations. Phone consent can still change until planned arrival. Completion follows the trip rules
+- Confirmations remain in effect until cancellation or completion
 - Ratings only after completion
-- Seat availability must reflect accepted bookings only
+- Pre-departure availability equals seats offered minus confirmed quantities
 
 ---
 
@@ -222,15 +139,15 @@ The following operations must be **atomic and race-condition safe**:
 - Session and security metadata
 
 ### 6.2 Trip Data
-- Locations, schedule, pricing
+- Public route, restricted meeting points, vehicle, offer, schedule, pricing and terms revision
 - Driver reference
 - State
 
 ### 6.3 Booking Data
 - Passenger-trip relation
-- Seat count
-- Status
-- Timestamps
+- Seat count and agreed quote
+- Attempt state, cause, actor and timestamps
+- Restricted contact consent and revocation history
 
 ### 6.4 Rating Data
 - Score, feedback
@@ -256,7 +173,7 @@ The following operations must be **atomic and race-condition safe**:
 ### 7.2 Performance
 - Fast search responses
 - Pagination required
-- Caching for frequent queries
+- Consider caching public summaries after measurement. Never cache private ride responses in a shared cache
 - Support concurrent users without inconsistency
 
 ### 7.3 Reliability
@@ -278,7 +195,7 @@ The following operations must be **atomic and race-condition safe**:
 
 ## 8. Audit & Logging
 
-- Log all actions:
+- Audit actions with restricted access and minimal metadata. Exclude contact details, license numbers, precise locations and request bodies.
     - Authentication events
     - Bookings
     - Cancellations
@@ -296,15 +213,15 @@ The following operations must be **atomic and race-condition safe**:
 2. Selects trip
 3. Submits booking
 4. Driver reviews
-5. Accepts/rejects
-6. System updates seats and status
+5. Driver approves or rejects the pending request
+6. System records the decision and allocates the entire group only on approval
 
 ### 9.2 Trip Creation Flow
-1. Driver creates draft
-2. System validates
-3. Trip becomes active
+1. A passenger with a complete profile saves a private draft
+2. The owner supplies a missing license and can opt into phone sharing
+3. The system checks eligibility, trip terms and schedule, then commits publication and driver access together
 
-### 9.3 Rating Flow
+### 9.3 Rating Flow (future)
 1. Trip completed
 2. Passenger rates
 3. System updates aggregates
@@ -313,8 +230,8 @@ The following operations must be **atomic and race-condition safe**:
 
 ## 10. Constraints & Assumptions
 
-- Limited geographic scope initially
-- No payment system in phase 1 (penalties conceptual)
+- Tunisia only in Phase 4
+- No payment or penalty enforcement in Phase 4
 - Real-time communication optional
 
 ---
@@ -332,7 +249,7 @@ The following operations must be **atomic and race-condition safe**:
 
 ## 12. Core Constraints
 
-- One booking per passenger per trip
+- One live attempt per requesting account per trip. Preserve terminal attempts
 - One rating per passenger per trip
 - Trip belongs to exactly one driver
 - Soft delete enforced system-wide
